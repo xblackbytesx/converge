@@ -57,7 +57,7 @@
   }
 
   function button(text, onClick, cls) {
-    var b = el("button", "small" + (cls ? " " + cls : ""), text);
+    var b = el("button", "compact" + (cls ? " " + cls : ""), text);
     b.type = "button";
     b.addEventListener("click", onClick);
     return b;
@@ -116,10 +116,10 @@
   }
 
   function renderColumn(c, i) {
-    var col = el("section", "card pg-col");
+    var col = el("section", "panel pg-col");
     var head = el("div", "pg-head");
     head.appendChild(targetSelect(c, i));
-    var send = el("label", "check");
+    var send = el("label", "checkbox");
     var box = el("input");
     box.type = "checkbox";
     box.checked = c.send;
@@ -135,7 +135,7 @@
     else if (models[c.target]) about.textContent = "Model on " + models[c.target].connection;
     col.appendChild(about);
 
-    var tools = el("div", "row pg-tools");
+    var tools = el("div", "pg-tools");
     tools.appendChild(button(c.settings ? "Hide settings" : "Settings", function () { c.settings = !c.settings; save(); render(); }));
     if (data.admin && p) {
       tools.appendChild(c.draft
@@ -157,15 +157,15 @@
 
     var list = el("div", "pg-messages");
     c.messages.forEach(function (m, k) { list.appendChild(renderMessage(m, i, k)); });
-    if (!c.messages.length) list.appendChild(el("p", "muted", "No messages yet."));
+    if (!c.messages.length) list.appendChild(el("p", "empty", "No messages yet."));
     col.appendChild(list);
     col.appendChild(totals(c));
     return col;
   }
 
   function settingsPanel(c) {
-    var box = el("div", "pg-panel stack");
-    var lab = el("label", null, "System prompt ");
+    var box = el("div", "pg-panel");
+    var lab = el("label", "field", "System prompt ");
     lab.appendChild(el("span", "hint", "sent as the client's own; a persona's prompt still applies"));
     var ta = el("textarea");
     ta.rows = 3;
@@ -173,9 +173,9 @@
     ta.addEventListener("input", function () { c.system = ta.value; save(); });
     lab.appendChild(ta);
     box.appendChild(lab);
-    var grid = el("div", "pg-params");
+    var grid = el("div", "field-grid small");
     data.params.forEach(function (pr) {
-      var l = el("label", null, pr.key);
+      var l = el("label", "field", pr.key);
       var inp = el("input");
       inp.type = "text";
       inp.placeholder = pr.hint;
@@ -206,9 +206,9 @@
 
   function draftPanel(c, p) {
     var d = c.draft;
-    var box = el("div", "pg-panel pg-draft stack");
+    var box = el("div", "pg-panel");
     box.appendChild(el("p", "hint", "Draft of " + p.id + ": requests from this column use it instead of what is saved."));
-    var ml = el("label", null, "Model");
+    var ml = el("label", "field", "Model");
     var ms_ = el("select");
     data.models.forEach(function (m) {
       var o = el("option", null, m.id);
@@ -219,7 +219,7 @@
     ms_.addEventListener("change", function () { d.model = ms_.value; save(); render(); });
     ml.appendChild(ms_);
     box.appendChild(ml);
-    var pl = el("label", null, "System prompt");
+    var pl = el("label", "field", "System prompt");
     var ta = el("textarea", "prompt");
     ta.rows = 8;
     ta.value = d.prompt;
@@ -234,14 +234,14 @@
     });
     mode.value = d.mode;
     mode.addEventListener("change", function () { d.mode = mode.value; save(); });
-    var modeL = el("label", null, "When the client sends its own system prompt");
+    var modeL = el("label", "field", "When the client sends its own system prompt");
     modeL.appendChild(mode);
     box.appendChild(modeL);
 
-    var table = el("table", "list params");
+    var table = el("div", "params");
     data.params.forEach(function (pr) {
-      var tr = el("tr");
-      tr.appendChild(el("td")).appendChild(el("code", null, pr.key));
+      var tr = el("div", "param");
+      tr.appendChild(el("code", null, pr.key));
       var sel = el("select");
       ["off", "default", "lock"].forEach(function (v) { var o = el("option", null, v); o.value = v; sel.appendChild(o); });
       sel.value = d.params[pr.key + "_mode"] || "off";
@@ -250,19 +250,19 @@
         if (sel.value === "off") delete d.params[pr.key + "_mode"]; else d.params[pr.key + "_mode"] = sel.value;
         save();
       });
-      tr.appendChild(el("td")).appendChild(sel);
+      tr.appendChild(sel);
       var inp = el("input");
       inp.type = "text";
       inp.placeholder = pr.hint;
       inp.value = d.params[pr.key + "_value"] || "";
       inp.setAttribute("aria-label", pr.key + " value");
       inp.addEventListener("input", function () { d.params[pr.key + "_value"] = inp.value; save(); });
-      tr.appendChild(el("td")).appendChild(inp);
+      tr.appendChild(inp);
       table.appendChild(tr);
     });
     box.appendChild(table);
 
-    var row = el("div", "row");
+    var row = el("div", "form-actions");
     var note = el("span", "hint");
     row.appendChild(button("Save to persona", function () {
       note.textContent = "Saving...";
@@ -300,7 +300,7 @@
       nodes.reasoningBox = box;
     }
     box.appendChild(nodes.text);
-    if (m.pending && !m.content) nodes.text.appendChild(el("span", "muted", "Waiting..."));
+    if (m.pending && !m.content) nodes.text.appendChild(el("span", "meta", "Waiting..."));
     box.appendChild(nodes.diag);
     fillDiag(nodes.diag, m);
     if (k === state.columns[i].messages.length - 1) live[i].nodes = nodes;
@@ -309,7 +309,7 @@
 
   function fillDiag(box, m) {
     box.textContent = "";
-    if (m.error) box.appendChild(el("p", "error", m.error));
+    if (m.error) box.appendChild(el("p", "notice error", m.error));
     if (m.stopped) box.appendChild(el("p", "hint", "Stopped."));
     var parts = [];
     var t = m.timing || {};
@@ -334,11 +334,11 @@
       if (info.model) who.push((info.persona ? "on " : "model ") + info.model);
       if (info.upstream_model) who.push("upstream " + info.upstream_model + " at " + info.connection);
       if (who.length) box.appendChild(el("p", "hint", who.join(", ")));
-      if (info.dropped && info.dropped.length) box.appendChild(el("p", "hint warn-text", "Dropped for this upstream: " + info.dropped.join(", ")));
+      if (info.dropped && info.dropped.length) box.appendChild(el("p", "hint caution", "Dropped for this upstream: " + info.dropped.join(", ")));
       if (info.sent) {
-        var det = el("details");
-        det.appendChild(el("summary", "hint", "Request as sent upstream"));
-        det.appendChild(el("pre", "prompt-view", JSON.stringify(info.sent, null, 2)));
+        var det = el("details", "disclosure");
+        det.appendChild(el("summary", null, "Request as sent upstream"));
+        det.appendChild(el("pre", "code-block", JSON.stringify(info.sent, null, 2)));
         box.appendChild(det);
       }
     }

@@ -100,6 +100,8 @@ pub struct WebUser {
     pub name: String,
     pub role: Role,
     pub tz: chrono_tz::Tz,
+    /// The website's page width: `full` or `comfortable`.
+    pub page_width: &'static str,
     pub token: String,
 }
 
@@ -136,16 +138,24 @@ impl FromRequestParts<AppState> for WebUser {
     async fn from_request_parts(parts: &mut Parts, st: &AppState) -> Result<Self, Self::Rejection> {
         let htmx = parts.headers.contains_key("hx-request");
         let token = session_token(parts).ok_or(ToLogin { htmx })?;
-        let row: Option<(Uuid, String, String, String, String)> = sqlx::query_as(
-            "SELECT u.id, u.email, u.display_name, u.role, u.tz FROM web_sessions s JOIN users u ON u.id = s.user_id
+        let row: Option<(Uuid, String, String, String, String, String)> = sqlx::query_as(
+            "SELECT u.id, u.email, u.display_name, u.role, u.tz, u.page_width FROM web_sessions s JOIN users u ON u.id = s.user_id
               WHERE s.token_sha256 = $1 AND s.expires_at > now() AND u.disabled_at IS NULL",
         )
         .bind(secret_hash(&token))
         .fetch_optional(&st.pool)
         .await
         .map_err(|_| ToLogin { htmx })?;
-        let (id, email, name, role, tz) = row.ok_or(ToLogin { htmx })?;
-        Ok(WebUser { id, email, name, role: Role::parse(&role), tz: tz.parse().unwrap_or(chrono_tz::UTC), token })
+        let (id, email, name, role, tz, width) = row.ok_or(ToLogin { htmx })?;
+        Ok(WebUser {
+            id,
+            email,
+            name,
+            role: Role::parse(&role),
+            tz: tz.parse().unwrap_or(chrono_tz::UTC),
+            page_width: if width == "comfortable" { "comfortable" } else { "full" },
+            token,
+        })
     }
 }
 

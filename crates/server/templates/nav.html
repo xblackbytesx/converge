@@ -1,16 +1,18 @@
-<header class="nav">
-  <a class="brand" href="/">Converge</a>
-  <nav>
-    <a href="/connections" class="{{ nav.on("connections") }}">{% if nav.admin %}Connections{% else %}Models{% endif %}</a>
-    <a href="/personas" class="{{ nav.on("personas") }}">Personas</a>
-    <a href="/playground" hx-boost="false" class="{{ nav.on("playground") }}">Playground</a>
-    <span class="sep" aria-hidden="true"></span>
-    <a href="/keys" class="{{ nav.on("keys") }}">Keys</a>
-    <a href="/usage" class="{{ nav.on("usage") }}">Usage</a>
-    {% if nav.admin %}<a href="/admin/people" class="{{ nav.on("admin") }}">People</a>{% endif %}
-  </nav>
-  <div class="who">
-    <a href="/settings" class="{{ nav.on("settings") }}">{{ nav.label }}</a>
-    <form method="post" action="/logout"><button type="submit" class="link">Log out</button></form>
+<header class="site-header" data-width="{{ nav.width }}">
+  <div class="site-header-inner">
+    <a class="brand" href="/">Converge</a>
+    <nav class="sections" aria-label="Sections">
+      <a href="/connections" aria-current="{{ nav.on("connections") }}">{% if nav.admin %}Connections{% else %}Models{% endif %}</a>
+      <a href="/personas" aria-current="{{ nav.on("personas") }}">Personas</a>
+      <a href="/playground" hx-boost="false" aria-current="{{ nav.on("playground") }}">Playground</a>
+      <hr>
+      <a href="/keys" aria-current="{{ nav.on("keys") }}">Keys</a>
+      <a href="/usage" aria-current="{{ nav.on("usage") }}">Usage</a>
+      {% if nav.admin %}<a href="/admin/people" aria-current="{{ nav.on("admin") }}">People</a>{% endif %}
+    </nav>
+    <div class="account">
+      <a href="/settings" aria-current="{{ nav.on("settings") }}">{{ nav.label }}</a>
+      <form method="post" action="/logout"><button type="submit" class="quiet compact">Log out</button></form>
+    </div>
   </div>
 </header>

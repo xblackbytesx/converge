@@ -65,6 +65,7 @@ pub fn routes() -> Router<AppState> {
         .route("/settings", get(pages::settings))
         .route("/settings/profile", post(pages::save_profile))
         .route("/settings/password", post(pages::change_password))
+        .route("/settings/layout", post(pages::save_layout))
         .route("/admin", get(|| async { Redirect::to("/admin/people") }))
         .route("/admin/people", get(admin::people))
         .route("/admin/invites", post(admin::create_invite))
@@ -150,7 +151,7 @@ async fn error_page(resp: Response) -> Response {
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" \
          content=\"width=device-width, initial-scale=1\"><title>Converge</title><link rel=\"stylesheet\" \
-         href=\"/static/app.css\"></head><body><main class=\"narrow\"><section class=\"card\">{fragment}\
+         href=\"/static/app.css\"></head><body><main class=\"page auth\"><section class=\"panel\">{fragment}\
          <p>Use your browser's back button, or <a href=\"/\">start over</a>.</p></section></main></body></html>"
     );
     (status, axum::response::Html(page)).into_response()
@@ -161,16 +162,18 @@ pub struct Nav {
     pub label: String,
     pub admin: bool,
     pub active: &'static str,
+    /// `full` or `comfortable`, on the header as `data-width`.
+    pub width: &'static str,
 }
 
 impl Nav {
     pub fn new(u: &WebUser, active: &'static str) -> Self {
-        Nav { label: u.label().to_string(), admin: u.is_admin(), active }
+        Nav { label: u.label().to_string(), admin: u.is_admin(), active, width: u.page_width }
     }
 
-    /// `class="active"` for the current section's link.
+    /// `aria-current` for a section's link: `page` on the current one.
     pub fn on(&self, section: &str) -> &'static str {
-        if self.active == section { "active" } else { "" }
+        if self.active == section { "page" } else { "false" }
     }
 }
 

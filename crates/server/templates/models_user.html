@@ -2,16 +2,24 @@
 {% block title %}Models · Converge{% endblock %}
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
-<h1>Models</h1>
-<p class="lead muted">The models your keys can use. Send the id as <code>model</code>.</p>
-{% if models.is_empty() %}
-<section class="card empty"><p>No models have been shared with you yet.</p></section>
-{% else %}
-<section class="card">
-  <table class="list">
-    <thead><tr><th>Model id</th><th>Connection</th><th></th></tr></thead>
-    <tbody>{% for m in models %}<tr><td><code>{{ m.public_id }}</code></td><td>{{ m.connection }}</td><td class="actions"><a class="button small" hx-boost="false" href="/playground?pick={{ m.public_id }}">Playground</a></td></tr>{% endfor %}</tbody>
-  </table>
+<header class="page-header">
+  <div>
+    <h1>Models</h1>
+    <p class="meta">The models your keys can use. Send the id as <code>model</code>.</p>
+  </div>
+</header>
+<section class="panel">
+  {% if models.is_empty() %}
+  <p class="empty">No models have been shared with you yet.</p>
+  {% else %}
+  <ul class="rows">
+    {% for m in models %}
+    <li>
+      <div class="row-main"><span class="row-title"><code>{{ m.public_id }}</code></span><span class="meta">{{ m.connection }}</span></div>
+      <div class="row-actions"><a class="button compact" hx-boost="false" href="/playground?pick={{ m.public_id }}">Playground</a></div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </section>
-{% endif %}
 {% endblock %}

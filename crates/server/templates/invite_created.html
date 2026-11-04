@@ -1,5 +1,5 @@
-<div class="reveal">
-  <p>Send this link{% if admin %} (admin invite){% endif %}. It works once and expires {{ expires }}.</p>
-  <div class="copyline"><code id="invite-link">{{ link }}</code><button type="button" class="small" data-copy="#invite-link">Copy</button></div>
-  <p class="hint"><a href="/admin/people">Done</a></p>
+<div class="callout">
+  <p>Send this link{% if admin %} (admin invite){% endif %}. It works once and expires <time>{{ expires }}</time>.</p>
+  <div class="copy-line"><code id="invite-link">{{ link }}</code><button type="button" class="compact" data-copy="#invite-link">Copy</button></div>
+  <a href="/admin/people">Done</a>
 </div>

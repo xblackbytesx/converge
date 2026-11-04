@@ -146,6 +146,23 @@ async fn the_last_admin_cannot_step_down_or_disable_themselves() {
     db.drop().await;
 }
 
+#[tokio::test]
+async fn page_width_is_a_setting_per_person() {
+    let Some(db) = Db::new().await else { return };
+    db.person("admin@example.com", Role::Admin).await;
+    db.person("user@example.com", Role::User).await;
+    let mut b = Browser::logged_in(db.app(), "admin@example.com").await;
+    assert!(b.get("/keys").await.body.contains("data-width=\"full\""), "full width by default");
+    let r = b.post("/settings/layout", &[("width", "comfortable")]).await;
+    assert_eq!(r.headers.get("location").unwrap(), "/settings?saved=layout");
+    assert!(b.get("/keys").await.body.contains("data-width=\"comfortable\""));
+    assert!(b.get("/settings").await.body.contains("value=\"comfortable\" checked"));
+    assert_eq!(b.post("/settings/layout", &[("width", "huge")]).await.status, StatusCode::BAD_REQUEST);
+    let mut u = Browser::logged_in(db.app(), "user@example.com").await;
+    assert!(u.get("/keys").await.body.contains("data-width=\"full\""), "one person's choice only");
+    db.drop().await;
+}
+
 /// Every page renders for an admin and a user, with data in it and no
 /// inline script or style (the CSP would block them silently), and the two
 /// layers stay separate pages.

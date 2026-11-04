@@ -2,21 +2,25 @@
 {% block title %}API keys · Converge{% endblock %}
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
-<h1>API keys</h1>
-<p class="lead muted">Keys for the OpenAI-compatible endpoint. A key is shown once, when you create it; revoking one stops it at once.</p>
-<section class="card">
+<header class="page-header">
+  <div>
+    <h1>API keys</h1>
+    <p class="meta">Keys for the OpenAI-compatible endpoint. A key is shown once, when you create it; revoking one stops it at once.</p>
+  </div>
+</header>
+<section class="panel">
   <h2>New key</h2>
   <div id="key-box">
-    <form method="post" action="/keys" hx-post="/keys" hx-target="#key-box" class="stack">
-      <div class="inline">
-        <input type="text" name="name" placeholder="What is it for? (Open WebUI, laptop)" maxlength="60" required>
+    <form method="post" action="/keys" hx-post="/keys" hx-target="#key-box" class="form">
+      <div class="field-row">
+        <input type="text" name="name" placeholder="What is it for? (Open WebUI, laptop)" maxlength="60" required aria-label="Name">
         <select name="days" aria-label="Expires">
           {% for d in expiry %}<option value="{{ d }}">{% if *d == 0 %}Never expires{% else %}Expires in {{ d }} days{% endif %}</option>{% endfor %}
         </select>
         <button type="submit" class="primary">Create key</button>
       </div>
       {% if !models.is_empty() || !personas.is_empty() %}
-      <details>
+      <details class="disclosure">
         <summary>Only some models and personas</summary>
         <p class="hint">You can change this later with Edit, without a new key.</p>
         {% let some = false %}{% let owner = "" %}{% include "key_reach.html" %}
@@ -26,13 +30,13 @@
   </div>
 </section>
 {% if !mine.is_empty() %}
-<section class="card">
+<section class="panel">
   <h2>Your keys</h2>
   {% let rows = mine %}{% let show_owner = false %}{% include "key_rows.html" %}
 </section>
 {% endif %}
 {% if !others.is_empty() %}
-<section class="card">
+<section class="panel">
   <h2>Everyone else's keys</h2>
   {% let rows = others %}{% let show_owner = true %}{% include "key_rows.html" %}
 </section>

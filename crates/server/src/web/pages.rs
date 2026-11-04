@@ -130,6 +130,7 @@ struct SettingsPage {
     name: String,
     tz: String,
     zones: Vec<&'static str>,
+    comfortable: bool,
     notice: Option<&'static str>,
 }
 
@@ -142,6 +143,7 @@ pub async fn settings(user: WebUser, Query(q): Query<Notice>) -> Page {
     let notice = match q.saved.as_deref() {
         Some("profile") => Some("Profile saved."),
         Some("password") => Some("Password changed. Other browsers were logged out."),
+        Some("layout") => Some("Layout saved."),
         _ => None,
     };
     html(SettingsPage {
@@ -150,6 +152,7 @@ pub async fn settings(user: WebUser, Query(q): Query<Notice>) -> Page {
         name: user.name.clone(),
         tz: user.tz.name().to_string(),
         zones: chrono_tz::TZ_VARIANTS.iter().map(|z| z.name()).collect(),
+        comfortable: user.page_width == "comfortable",
         notice,
     })
 }
@@ -173,6 +176,23 @@ pub async fn save_profile(State(st): State<AppState>, user: WebUser, Form(f): Fo
     // Tokens per day follow the person's time zone.
     st.reload().await?;
     Ok(Redirect::to("/settings?saved=profile").into_response())
+}
+
+#[derive(Deserialize)]
+pub struct LayoutForm {
+    width: String,
+}
+
+pub async fn save_layout(State(st): State<AppState>, user: WebUser, Form(f): Form<LayoutForm>) -> Page {
+    if !matches!(f.width.as_str(), "full" | "comfortable") {
+        return Err(ApiError::bad("unknown page width").into());
+    }
+    sqlx::query("UPDATE users SET page_width = $2 WHERE id = $1")
+        .bind(user.id)
+        .bind(&f.width)
+        .execute(&st.pool)
+        .await?;
+    Ok(Redirect::to("/settings?saved=layout").into_response())
 }
 
 #[derive(Deserialize)]

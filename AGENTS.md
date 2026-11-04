@@ -364,8 +364,8 @@ separate top-level pages, never mixed in one list.
   and for admins persona drafts and the request as sent upstream.
 - Admin also: users and invites, grants, keys, usage.
 - User: own keys, own usage, and the same two pages read-only (Personas with
-  descriptions, Models they can use). No external assets; strict CSP; same visual system as
-slopstream-server.
+  descriptions, Models they can use). No external assets; strict CSP; the
+  design system below (shared with WordWarZ).
 
 ## Performance
 
@@ -1382,6 +1382,47 @@ As planned, with these specifics:
 - **The checklist is the key owner's**, also when an admin edits it, so
   an admin cannot hand a key more than its owner may use (the request path
   intersects with the owner's grants anyway).
+
+## Website design system (built 2026-11-04)
+
+The stylesheet was rebuilt mobile first on the same small design system as
+WordWarZ (`wordwarz-server` decision 29): reset, tokens and base layers are
+the same file content; the components layer is Converge's own. Kept in
+step by hand for now; a shared, standalone design system for all projects
+is a later option.
+
+- **Layers** `reset, tokens, base, components`. Colours are `light-dark()`
+  tokens, tints `color-mix`, never new hex values. Type and space are rem
+  scales (`--step-*`, `--space-*`) so zoom and the browser's text size
+  scale everything; `clamp()` keeps a rem term. Logical properties
+  throughout.
+- **Semantic classes only**, no utilities: `.page-header` and
+  `.page-actions`, `.panel` and `.panels` (`.reports` for panels holding a
+  table each), `.with-aside` (`.main-column`, `.side-column`), `.rows`
+  (`.row-main`, `.row-title`, `.row-actions`, `.row-form`, `.row-more`),
+  `.cards` and `.card-link`, `.stats` and `.stat`, `.table-scroll` and
+  `table.data`, `.form`, `.field`, `.field-grid`, `.field-row`,
+  `.checkbox`, `.checklist`, `.form-actions`, `.disclosure`, `.notice`
+  (`.error`, `.ok`, `.warn`), `.callout`, `.badge`, `.copy-line`,
+  `.code-block`, `.params`/`.param`, and the Playground's `pg-*`. Buttons:
+  `.primary`, `.danger`, `.quiet`, `.compact`. State is an attribute where
+  HTML has one (`aria-current` from `Nav::on`, `disabled`, `hidden`), else
+  `.off` for a disabled thing.
+- **Intrinsic first**: wrapping flex rows and auto-fit grids do the
+  responsive work. Every one-column grid uses a `minmax(0, 1fr)` column (an
+  auto one grows to its widest control). The only query is the header's
+  container query (its sections scroll, so they never force a wrap).
+  `.table-scroll` is positioned so visually hidden labels inside it cannot
+  widen the page.
+- **Page width is a setting per person** (`users.page_width`, `0007`,
+  Settings, Layout, `POST /settings/layout`): `full` (the default: tables
+  and lists use the window) or `comfortable` (centred, at most 80rem). It
+  travels as `data-width` on the header; `:root:has()` turns it into the
+  `--page` token, so header and page agree. The Playground always uses the
+  full window. Prose keeps its measure (`p` max 65ch) in both.
+- `tests/demo_seed.rs` (ignored) builds a demo database for screenshots and
+  design work. Check pages at 360 and 1440+ px, in dark mode and at 24 px
+  base text; content must never be wider than the viewport.
 
 ## Milestones
 
