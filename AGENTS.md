@@ -1764,6 +1764,13 @@ Not taken into 0.4.0 on purpose; each wants its own milestone.
 - **`sqlx` 0.9**: needs rustc 1.94, so it comes with a toolchain bump from
   1.92 (`rust-toolchain.toml`, `rust-version`, CI and the dev image
   together). Runtime queries only, so no offline query data is involved.
+- **`chrono` and `chrono-tz` to `jiff`**: both were declared unmaintained
+  (RUSTSEC-2026-0543, RUSTSEC-2026-0555; no vulnerability) after 0.4.0 was
+  tagged, and `deny.toml` ignores them until then. sqlx 0.8 maps
+  timestamps to chrono, so the move goes with the sqlx 0.9 step (check
+  its jiff support then; `time` is the fallback). Done when both ignore
+  entries are gone and stored timestamps and per-user time zones read
+  back the same.
 
 ## Milestones
 
