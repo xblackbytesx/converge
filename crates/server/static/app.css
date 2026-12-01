@@ -307,6 +307,9 @@
   .field-grid.small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2xs); }
   .checkbox { display: flex; align-items: center; gap: var(--space-2xs); min-block-size: var(--tap); font-weight: 400; }
   .checkbox > input { flex: none; }
+  /* A model's context window (M11): a short number field with its word, next to the switches. */
+  .context-field { display: flex; align-items: center; gap: var(--space-2xs); min-block-size: var(--tap); font-weight: 400; flex: 0 1 auto; }
+  .context-field > input { inline-size: 9rem; }
   /* Choices that wrap into columns (grants, key scopes). */
   .checklist { display: grid; gap: 0 var(--space-m); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
   /* A row of controls that wraps: the text input takes what is left. */

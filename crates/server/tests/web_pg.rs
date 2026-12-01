@@ -140,6 +140,7 @@ async fn the_last_admin_cannot_step_down_or_disable_themselves() {
     let r = b.htmx_post(&format!("/admin/people/{me}/role"), &[("role", "user")]).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     assert_eq!(r.headers.get("hx-retarget").unwrap(), "#flash");
+    assert_eq!(r.headers.get("hx-push-url").unwrap(), "false", "the POST address never reaches the address bar");
     let r = b.htmx_post(&format!("/admin/people/{me}/disable"), &[]).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     assert_eq!(b.get("/admin/people").await.status, StatusCode::OK, "still an admin");
@@ -493,5 +494,87 @@ async fn keys_are_edited_through_the_website() {
     let scoped: bool =
         sqlx::query_scalar("SELECT scoped FROM api_keys WHERE name = 'all of it'").fetch_one(&db.pool).await.unwrap();
     assert!(!scoped, "ticks without \"only these\" do not narrow it");
+    db.drop().await;
+}
+
+/// M11 through the forms: import fills the window the upstream states and
+/// takes an edit, the model row sets, changes and clears it, bad values are
+/// refused without changing anything, and users see it on their Models page.
+#[tokio::test]
+async fn context_windows_through_the_website() {
+    let Some(db) = Db::new().await else { return };
+    let up = Upstream::start().await;
+    db.person("admin@example.com", Role::Admin).await;
+    let kim = db.person("kim@example.com", Role::User).await;
+    let conn = db.connection("local", &up.base, Some(UPSTREAM_KEY)).await;
+    let mut admin = Browser::logged_in(db.app(), "admin@example.com").await;
+    let window = |public_id: &'static str| {
+        let pool = db.pool.clone();
+        async move {
+            sqlx::query_scalar::<_, Option<i32>>("SELECT context_window FROM models WHERE public_id = $1")
+                .bind(public_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+
+    // Rows are sorted by upstream name: 1 is Beta-2 (states 32768), 2 is alpha.
+    let to = format!("/connections/{conn}/import");
+    let page = admin.get(&to).await.body;
+    assert!(page.contains(r#"name="ctx_1" value="32768""#), "{page}");
+    assert!(page.contains(r#"name="ctx_2" value="""#), "a model without a stated window starts empty");
+
+    let bad =
+        admin.htmx_post(&to, &[("on_1", "on"), ("up_1", "Beta-2"), ("pub_1", "local/beta"), ("ctx_1", "0")]).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    let none: i64 = sqlx::query_scalar("SELECT count(*) FROM models").fetch_one(&db.pool).await.unwrap();
+    assert_eq!(none, 0, "a refused import adds nothing");
+
+    let form = [
+        ("on_1", "on"),
+        ("up_1", "Beta-2"),
+        ("pub_1", "local/beta"),
+        ("ctx_1", "65536"),
+        ("on_2", "on"),
+        ("up_2", "alpha"),
+        ("pub_2", "local/alpha"),
+        ("ctx_2", ""),
+    ];
+    let r = admin.post(&to, &form).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert_eq!(window("local/beta").await, Some(65536), "the admin's edit wins over the stated value");
+    assert_eq!(window("local/alpha").await, None);
+
+    // The model row: set, keep when the field is absent, refuse, clear.
+    let alpha: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM models WHERE public_id = 'local/alpha'").fetch_one(&db.pool).await.unwrap();
+    let row = format!("/models/{alpha}");
+    let save = |ctx: Option<&'static str>| {
+        let mut f = vec![("enabled", "on"), ("public_id", "local/alpha")];
+        if let Some(c) = ctx {
+            f.push(("context", c));
+        }
+        f
+    };
+    assert_eq!(admin.post(&row, &save(Some("32768"))).await.status, StatusCode::SEE_OTHER);
+    assert_eq!(window("local/alpha").await, Some(32768));
+    assert_eq!(admin.post(&row, &save(None)).await.status, StatusCode::SEE_OTHER);
+    assert_eq!(window("local/alpha").await, Some(32768), "a form without the field leaves it");
+    for bad in ["0", "-1", "abc", "1.5", "2147483648"] {
+        assert_eq!(admin.htmx_post(&row, &save(Some(bad))).await.status, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    assert_eq!(window("local/alpha").await, Some(32768), "refused values change nothing");
+    let page = admin.get("/connections").await.body;
+    assert!(page.contains(r#"name="context" value="32768""#), "{page}");
+
+    converge_server::keys::set_grants(&db.pool, kim, true, &[], &[]).await.unwrap();
+    db.reload().await;
+    let mut user = Browser::logged_in(db.app(), "kim@example.com").await;
+    let models = user.get("/connections").await.body;
+    assert!(models.contains("32K context") && models.contains("64K context"), "{models}");
+
+    assert_eq!(admin.post(&row, &save(Some(""))).await.status, StatusCode::SEE_OTHER);
+    assert_eq!(window("local/alpha").await, None, "empty clears it");
     db.drop().await;
 }

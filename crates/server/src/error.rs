@@ -118,6 +118,9 @@ impl IntoResponse for WebError {
         let h = r.headers_mut();
         h.insert("hx-retarget", HeaderValue::from_static("#flash"));
         h.insert("hx-reswap", HeaderValue::from_static("innerHTML"));
+        // A refused boosted form must not leave its POST address in the
+        // address bar: a reload there is a GET on a POST-only route (405).
+        h.insert("hx-push-url", HeaderValue::from_static("false"));
         r
     }
 }

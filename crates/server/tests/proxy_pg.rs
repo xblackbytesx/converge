@@ -319,3 +319,37 @@ async fn bad_requests_are_refused_before_the_upstream() {
     assert!(s.up.seen().is_empty());
     s.db.drop().await;
 }
+
+/// M11: a model with a declared window says so in `/v1/models` as
+/// OpenRouter's top-level `context_length`; one without leaves the field
+/// out. An admin edit shows on the very next fetch.
+#[tokio::test]
+async fn models_state_their_context_window_when_it_is_known() {
+    let Some(s) = setup().await else { return };
+    let app = s.db.app();
+    let json_model: Uuid =
+        sqlx::query_scalar("SELECT id FROM models WHERE public_id = 'local/json'").fetch_one(&s.db.pool).await.unwrap();
+    let entry = |body: &str, id: &str| -> Value {
+        let v: Value = serde_json::from_str(body).unwrap();
+        v["data"].as_array().unwrap().iter().find(|m| m["id"] == id).cloned().expect(id)
+    };
+
+    let list = api(&app, "GET", "/v1/models", Some(&s.key), None).await.body;
+    assert!(entry(&list, "local/json").get("context_length").is_none(), "unknown is absent, never 0");
+
+    converge_server::connections::set_model_context(&s.db.pool, json_model, Some(32768)).await.unwrap();
+    s.db.reload().await;
+    let list = api(&app, "GET", "/v1/models", Some(&s.key), None).await.body;
+    assert_eq!(entry(&list, "local/json")["context_length"], 32768);
+    assert!(entry(&list, "local/embed").get("context_length").is_none(), "only the model that has one");
+    let one: Value =
+        serde_json::from_str(&api(&app, "GET", "/v1/models/local/json", Some(&s.key), None).await.body).unwrap();
+    assert_eq!(one["context_length"], 32768);
+    assert_eq!(one["converge"]["kind"], "model", "the rest of the entry is unchanged");
+
+    converge_server::connections::set_model_context(&s.db.pool, json_model, None).await.unwrap();
+    s.db.reload().await;
+    let list = api(&app, "GET", "/v1/models", Some(&s.key), None).await.body;
+    assert!(entry(&list, "local/json").get("context_length").is_none(), "cleared");
+    s.db.drop().await;
+}

@@ -17,13 +17,18 @@
     });
   });
 
-  // <form data-confirm="Question?">: ask before a plain (non-HTMX) submit.
+  // <form data-confirm="Question?">: ask before submitting. Capture phase:
+  // the body is hx-boost, and HTMX's own submit listener sits on the form,
+  // so a bubbling listener here ran after HTMX had already sent the request
+  // and Cancel still removed the thing. Stopping the event here, before it
+  // reaches the form, stops both HTMX and the browser.
   document.addEventListener("submit", function (e) {
     var form = e.target;
     if (form.matches && form.matches("form[data-confirm]") && !window.confirm(form.getAttribute("data-confirm"))) {
       e.preventDefault();
+      e.stopPropagation();
     }
-  });
+  }, true);
 
   // A page that runs on its own script (the Playground) must never arrive as
   // an HTMX swap: HTMX does not run swapped-in scripts. Links to it opt out

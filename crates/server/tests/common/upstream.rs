@@ -105,7 +105,9 @@ async fn models(headers: HeaderMap, uri: axum::http::Uri) -> Response {
     if !ok {
         return (StatusCode::UNAUTHORIZED, ERROR_JSON).into_response();
     }
-    axum::Json(json!({"object": "list", "data": [{"id": "Beta-2"}, {"id": "alpha"}]})).into_response()
+    // Beta-2 states its window, OpenRouter style; alpha states none (M11).
+    axum::Json(json!({"object": "list", "data": [{"id": "Beta-2", "context_length": 32768}, {"id": "alpha"}]}))
+        .into_response()
 }
 
 fn sse(events: Vec<String>) -> Response {

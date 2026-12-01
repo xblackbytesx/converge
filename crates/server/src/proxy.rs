@@ -99,24 +99,37 @@ fn authenticate(headers: &HeaderMap, snap: &Snapshot) -> Result<KeyEntry, ApiErr
 }
 
 fn model_json(m: &ModelEntry) -> Value {
-    json!({
+    let mut v = json!({
         "id": m.public_id,
         "object": "model",
         "created": m.created,
         "owned_by": m.connection.name,
         "converge": { "kind": "model" },
-    })
+    });
+    with_context(&mut v, m);
+    v
+}
+
+/// The declared window as OpenRouter's top-level `context_length` (M11).
+/// Unknown leaves the field out: never `0`, never a default.
+fn with_context(v: &mut Value, m: &ModelEntry) {
+    if let Some(n) = m.context_window {
+        v["context_length"] = json!(n);
+    }
 }
 
 /// Never names the model behind it: that is the admin's to swap.
 fn persona_json(p: &PersonaEntry) -> Value {
-    json!({
+    let mut v = json!({
         "id": p.public_id,
         "object": "model",
         "created": p.created,
         "owned_by": "persona",
         "converge": { "kind": "persona", "title": p.title, "description": p.description },
-    })
+    });
+    // The window of the model it runs on now, so a swap shows on the next fetch.
+    with_context(&mut v, &p.model);
+    v
 }
 
 /// Models first, then personas, each sorted by id.

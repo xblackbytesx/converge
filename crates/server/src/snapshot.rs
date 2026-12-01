@@ -103,6 +103,9 @@ pub struct ModelEntry {
     pub reasoning_items: bool,
     /// Anthropic prompt caching on every request.
     pub prompt_cache: bool,
+    /// The window the admin declared (M11), shown in `/v1/models`; `None`
+    /// is unknown.
+    pub context_window: Option<u32>,
 }
 
 /// An enabled persona whose model is live, with that model resolved, so a
@@ -243,6 +246,7 @@ struct ModelRow {
     params: Value,
     reasoning_items: bool,
     prompt_cache: bool,
+    context_window: Option<i32>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -316,7 +320,8 @@ async fn build(pool: &PgPool, secrets: &Secrets, generation: u64) -> Result<Snap
     }
 
     let models: Vec<ModelRow> = sqlx::query_as(
-        "SELECT id, public_id, upstream_name, created_at, connection_id, params, reasoning_items, prompt_cache
+        "SELECT id, public_id, upstream_name, created_at, connection_id, params, reasoning_items, prompt_cache,
+                context_window
            FROM models WHERE enabled",
     )
     .fetch_all(pool)
@@ -333,6 +338,7 @@ async fn build(pool: &PgPool, secrets: &Secrets, generation: u64) -> Result<Snap
             params: Params::from_json(&m.params),
             reasoning_items: m.reasoning_items,
             prompt_cache: m.prompt_cache,
+            context_window: m.context_window.and_then(|n| u32::try_from(n).ok()),
         });
         model_by_id.insert(m.id, entry.clone());
         snap.models.insert(m.public_id, entry);

@@ -333,3 +333,37 @@ async fn users_see_granted_personas_the_prompt_can_be_private_and_the_playground
     assert!(usage_page.contains("<code>designer</code> <span class=\"hint\">on local/json</span>"), "{usage_page}");
     s.db.drop().await;
 }
+
+/// M11: a persona states the window of the model it runs on now, so a swap
+/// changes what clients see on their next fetch.
+#[tokio::test]
+async fn a_persona_states_its_current_models_context_window() {
+    let Some(s) = setup().await else { return };
+    let app = s.db.app();
+    let key = s.db.key(s.admin).await;
+    converge_server::connections::set_model_context(&s.db.pool, s.local, Some(32768)).await.unwrap();
+    converge_server::connections::set_model_context(&s.db.pool, s.cloud, Some(131072)).await.unwrap();
+    let id = s.db.persona(s.admin, "designer", s.local, "Design.", json!({})).await;
+    let window = |body: String| -> Value {
+        let v: Value = serde_json::from_str(&body).unwrap();
+        v["data"].as_array().unwrap().iter().find(|m| m["id"] == "designer").unwrap()["context_length"].clone()
+    };
+
+    assert_eq!(window(api(&app, "GET", "/v1/models", Some(&key), None).await.body), 32768);
+    let one: Value =
+        serde_json::from_str(&api(&app, "GET", "/v1/models/designer", Some(&key), None).await.body).unwrap();
+    assert_eq!(one["context_length"], 32768);
+    assert_eq!(one["owned_by"], "persona", "still never names the model behind it");
+
+    let mut input = converge_server::personas::get(&s.db.pool, id).await.unwrap().unwrap().input();
+    input.model_id = s.cloud;
+    let by = converge_server::personas::By { id: s.admin, name: "admin@example.com" };
+    converge_server::personas::update(&s.db.pool, by, id, &input).await.unwrap();
+    s.db.reload().await;
+    assert_eq!(window(api(&app, "GET", "/v1/models", Some(&key), None).await.body), 131072, "the swap shows");
+
+    converge_server::connections::set_model_context(&s.db.pool, s.cloud, None).await.unwrap();
+    s.db.reload().await;
+    assert_eq!(window(api(&app, "GET", "/v1/models", Some(&key), None).await.body), Value::Null, "absent");
+    s.db.drop().await;
+}

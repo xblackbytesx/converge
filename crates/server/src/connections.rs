@@ -314,7 +314,7 @@ pub async fn header_names(pool: &PgPool, secrets: &Secrets, id: Uuid) -> Result<
 
 #[derive(Deserialize)]
 struct ModelList {
-    data: Vec<ModelItem>,
+    data: Vec<serde_json::Value>,
     /// Anthropic's paging.
     #[serde(default)]
     has_more: bool,
@@ -322,9 +322,11 @@ struct ModelList {
     last_id: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct ModelItem {
-    id: String,
+/// One model an upstream lists, with the window it states (M11), if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpstreamModel {
+    pub id: String,
+    pub context_window: Option<u32>,
 }
 
 /// What `GET {base_url}/models` says, with this connection's credential and
@@ -335,7 +337,7 @@ pub async fn upstream_models(
     secrets: &Secrets,
     http: &reqwest::Client,
     id: Uuid,
-) -> Result<Vec<String>> {
+) -> Result<Vec<UpstreamModel>> {
     type Sealed = Option<Vec<u8>>;
     let row: Option<(String, Sealed, Sealed, String)> =
         sqlx::query_as("SELECT base_url, credential, extra_headers, kind FROM connections WHERE id = $1")
@@ -376,13 +378,16 @@ pub async fn upstream_models(
         let bytes = resp.bytes().await.context("reading the model list")?;
         let list: ModelList =
             serde_json::from_slice(&bytes).context("the upstream's /models answer is not a model list")?;
-        ids.extend(list.data.into_iter().map(|m| m.id));
+        ids.extend(list.data.iter().filter_map(|m| {
+            let id = m.get("id")?.as_str()?.to_string();
+            Some(UpstreamModel { id, context_window: converge_core::context::from_entry(m) })
+        }));
         match (anthropic && list.has_more, list.last_id) {
             (true, Some(last)) => after = Some(last),
             _ => break,
         }
     }
-    ids.sort();
+    ids.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(ids)
 }
 
@@ -446,11 +451,19 @@ pub async fn claim_public_id(tx: &mut sqlx::PgConnection, public_id: &str, excep
     Ok(())
 }
 
+/// One ticked import row: public id, upstream name, window (M11).
+pub struct Pick {
+    pub public_id: String,
+    pub upstream_name: String,
+    pub context_window: Option<u32>,
+}
+
 /// Adds models in one transaction: all of them or none.
-pub async fn add_models(pool: &PgPool, connection: Uuid, picks: &[(String, String)]) -> Result<()> {
+pub async fn add_models(pool: &PgPool, connection: Uuid, picks: &[Pick]) -> Result<()> {
     let mut tx = pool.begin().await?;
-    for (public_id, upstream_name) in picks {
-        insert_model(&mut tx, connection, public_id, upstream_name).await?;
+    for p in picks {
+        let id = insert_model(&mut tx, connection, &p.public_id, &p.upstream_name).await?;
+        write_context(&mut *tx, id, p.context_window).await?;
     }
     tx.commit().await?;
     Ok(())
@@ -508,6 +521,17 @@ pub async fn set_model_switches(
         .bind(prompt_cache)
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+/// A model's context window (M11); `None` is unknown.
+pub async fn set_model_context(pool: &PgPool, id: Uuid, window: Option<u32>) -> Result<()> {
+    write_context(pool, id, window).await
+}
+
+async fn write_context<'e, E: sqlx::PgExecutor<'e>>(ex: E, id: Uuid, window: Option<u32>) -> Result<()> {
+    let window = window.map(|n| i32::try_from(n).context("context window too large")).transpose()?;
+    sqlx::query("UPDATE models SET context_window = $2 WHERE id = $1").bind(id).bind(window).execute(ex).await?;
     Ok(())
 }
 
@@ -574,11 +598,13 @@ pub struct ModelRow {
     pub params: serde_json::Value,
     pub reasoning_items: bool,
     pub prompt_cache: bool,
+    pub context_window: Option<i32>,
 }
 
 pub async fn models(pool: &PgPool) -> Result<Vec<ModelRow>> {
     Ok(sqlx::query_as(
-        "SELECT id, public_id, connection_id, upstream_name, enabled, params, reasoning_items, prompt_cache
+        "SELECT id, public_id, connection_id, upstream_name, enabled, params, reasoning_items, prompt_cache,
+                context_window
            FROM models ORDER BY public_id",
     )
     .fetch_all(pool)

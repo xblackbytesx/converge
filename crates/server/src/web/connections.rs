@@ -18,6 +18,7 @@ use super::{Nav, html};
 use crate::AppState;
 use crate::connections::{self as store, ConnInput, ConnRow, Kind, Responses};
 use crate::error::{ApiError, WebError};
+use converge_core::context;
 use converge_core::persona::Params;
 
 type Page = Result<Response, WebError>;
@@ -33,6 +34,8 @@ struct ModelView {
     enabled: bool,
     reasoning_items: bool,
     prompt_cache: bool,
+    /// The declared window (M11), empty when unknown.
+    context: String,
     /// Personas running on it (removing it is refused while there are any).
     personas: Vec<(Uuid, String)>,
     defaults: String,
@@ -60,6 +63,8 @@ impl ConnView {
 struct UserModel {
     public_id: String,
     connection: String,
+    /// "32K context", or empty when unknown.
+    context: String,
 }
 
 #[derive(Template)]
@@ -75,7 +80,11 @@ pub async fn page(State(st): State<AppState>, user: WebUser) -> Page {
         let models = snap
             .visible(user.id, None)
             .into_iter()
-            .map(|m| UserModel { public_id: m.public_id.clone(), connection: m.connection.name.clone() })
+            .map(|m| UserModel {
+                public_id: m.public_id.clone(),
+                connection: m.connection.name.clone(),
+                context: m.context_window.map(|n| format!("{} context", context::label(n))).unwrap_or_default(),
+            })
             .collect();
         return html(ModelsPage { nav: Nav::new(&user, "connections"), models });
     }
@@ -93,6 +102,7 @@ pub async fn page(State(st): State<AppState>, user: WebUser) -> Page {
             enabled: m.enabled,
             reasoning_items: m.reasoning_items,
             prompt_cache: m.prompt_cache,
+            context: m.context_window.map(|n| n.to_string()).unwrap_or_default(),
             personas: on_model.remove(&m.id).unwrap_or_default(),
             defaults: params.summary(),
             params: param_rows(&params),
@@ -264,6 +274,8 @@ pub async fn test(State(st): State<AppState>, _a: AdminUser, Path(id): Path<Uuid
 struct ImportRow {
     upstream: String,
     suggested: String,
+    /// The window the upstream states (M11), empty when it states none.
+    context: String,
     /// Already a model on this connection.
     added: bool,
 }
@@ -286,9 +298,10 @@ pub async fn import_page(State(st): State<AppState>, AdminUser(me): AdminUser, P
         Ok(list) => (
             list.into_iter()
                 .map(|u| ImportRow {
-                    suggested: store::suggest_public_id(&c.slug, &u),
-                    added: have.contains(&u),
-                    upstream: u,
+                    suggested: store::suggest_public_id(&c.slug, &u.id),
+                    added: have.contains(&u.id),
+                    context: u.context_window.map(|n| n.to_string()).unwrap_or_default(),
+                    upstream: u.id,
                 })
                 .collect(),
             None,
@@ -298,9 +311,10 @@ pub async fn import_page(State(st): State<AppState>, AdminUser(me): AdminUser, P
     html(ImportPage { nav: Nav::new(&me, "connections"), id, name: c.name, rows, error })
 }
 
-/// The import form: rows `n`, each with `up_n`, `pub_n` and, when ticked,
-/// `on_n`. Parsed by hand because axum's `Form` cannot collect repeated
-/// fields. Adds every ticked row or none, and says which one failed.
+/// The import form: rows `n`, each with `up_n`, `pub_n`, `ctx_n` (the
+/// window, empty for unknown) and, when ticked, `on_n`. Parsed by hand
+/// because axum's `Form` cannot collect repeated fields. Adds every ticked
+/// row or none, and says which one failed.
 pub async fn import(State(st): State<AppState>, _a: AdminUser, Path(id): Path<Uuid>, body: Bytes) -> Page {
     let fields: BTreeMap<String, String> = form_urlencoded::parse(&body).into_owned().collect();
     let mut picks = Vec::new();
@@ -309,18 +323,23 @@ pub async fn import(State(st): State<AppState>, _a: AdminUser, Path(id): Path<Uu
         let (Some(up), Some(public)) = (fields.get(&format!("up_{n}")), fields.get(&format!("pub_{n}"))) else {
             continue;
         };
-        picks.push((up.clone(), public.trim().to_string()));
+        let window = fields.get(&format!("ctx_{n}")).map(String::as_str).unwrap_or("");
+        let window = context::parse_field(window).map_err(|e| ApiError::bad(format!("{up}: {e}")))?;
+        picks.push(store::Pick {
+            public_id: public.trim().to_string(),
+            upstream_name: up.clone(),
+            context_window: window,
+        });
     }
     if picks.is_empty() {
         return Err(ApiError::bad("tick at least one model").into());
     }
     let mut seen = HashSet::new();
-    for (_, public) in &picks {
-        if !seen.insert(public.clone()) {
-            return Err(ApiError::bad(format!("`{public}` is used twice")).into());
+    for p in &picks {
+        if !seen.insert(p.public_id.clone()) {
+            return Err(ApiError::bad(format!("`{}` is used twice", p.public_id)).into());
         }
     }
-    let picks: Vec<(String, String)> = picks.into_iter().map(|(up, public)| (public, up)).collect();
     store::add_models(&st.pool, id, &picks).await.map_err(bad)?;
     st.reload().await?;
     Ok(Redirect::to("/connections").into_response())
@@ -350,6 +369,8 @@ pub struct ModelForm {
     reasoning: Option<String>,
     cache: Option<String>,
     public_id: Option<String>,
+    /// The window (M11); absent leaves it as it is, empty clears it.
+    context: Option<String>,
 }
 
 /// One model row: rename and both switches in one form.
@@ -359,8 +380,12 @@ pub async fn save_model(
     Path(id): Path<Uuid>,
     Form(f): Form<ModelForm>,
 ) -> Page {
+    let window = f.context.as_deref().map(context::parse_field).transpose().map_err(ApiError::bad)?;
     if let Some(p) = f.public_id.as_deref().map(str::trim) {
         store::rename_model(&st.pool, id, p).await.map_err(bad)?;
+    }
+    if let Some(w) = window {
+        store::set_model_context(&st.pool, id, w).await.map_err(bad)?;
     }
     store::set_model_switches(&st.pool, id, f.enabled.is_some(), f.reasoning.is_some(), f.cache.is_some())
         .await

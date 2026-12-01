@@ -9,7 +9,7 @@ named system prompts that every client can pick like a model, for example
 This file is the contract. Record decisions here when they are made, with the
 date and the reason, and keep it true to the code. Never use em dashes.
 
-**Status: contract approved 2026-10-29. M1 (skeleton, accounts, website shell), M2 (connections, models, keys, grants, `/v1` proxy, usage), M3 (personas), M4 (Responses API), M5 (Anthropic adapter), M6 (usage pages, limits, key scopes, metrics) M7 (privacybox app next to LiteLLM) built 2026-10-29, M8 (Playground) built 2026-10-30, M9 (editing keys) built 2026-10-31; next: the owner moves clients over.**
+**Status: contract approved 2026-10-29. M1 (skeleton, accounts, website shell), M2 (connections, models, keys, grants, `/v1` proxy, usage), M3 (personas), M4 (Responses API), M5 (Anthropic adapter), M6 (usage pages, limits, key scopes, metrics) M7 (privacybox app next to LiteLLM) built 2026-10-29, M8 (Playground) built 2026-10-30, M9 (editing keys) built 2026-10-31; M11 (context windows) built and 0.4.0 prepared 2026-12-01; M10 (Anthropic Messages in) drafted, awaiting the owner; next: the owner moves clients over.**
 
 ## Why it exists
 
@@ -72,8 +72,9 @@ make it pass.
 | `crates/server` (`converge-server`) | axum + sqlx + askama/HTMX website, `/v1` proxy, upstream clients, usage writer, CLI | Runtime sqlx queries only (no `query!`), so builds never need a database |
 
 Pins (same as the siblings): rust 1.92, axum 0.8, sqlx 0.8, askama 0.16,
-reqwest 0.13 on rustls/ring, HTMX 2.0.4 vendored (`static/htmx.min.js`, sha256
-`e209dda5c8235479f3166defc7750e1dbcd5a5c1808b7792fc2e6733768fb447`). Postgres
+reqwest 0.13 on rustls/ring, HTMX 2.0.11 vendored (`static/htmx.min.js`, sha256
+`d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`, from the npm
+tarball checked against the registry's sha512; 2026-12-01). Postgres
 17. No Valkey: the server is single instance, so caches and counters live in
 memory.
 
@@ -92,7 +93,8 @@ memory.
   the parameter list, `Params`, `apply_prompt` and `fill`;
   `core/src/responses.rs`: the Responses API, native persona rules and
   the translation over chat both ways; `core/src/anthropic.rs`: chat to
-  Anthropic's Messages and back, streams included.
+  Anthropic's Messages and back, streams included; `core/src/context.rs`:
+  context windows (M11).
 - `server/src/snapshot.rs`: the request path's snapshot and the shared
   upstream client; `proxy.rs`: `/v1`; `usage.rs`: the usage writer;
   `connections.rs`: connections, models and the shared public id
@@ -1424,6 +1426,345 @@ is a later option.
   design work. Check pages at 360 and 1440+ px, in dark mode and at 24 px
   base text; content must never be wider than the viewport.
 
+## M10 plan: Anthropic Messages in (draft 2026-11-18, awaiting the owner)
+
+Goal: clients that speak Anthropic's Messages API (Claude Code through
+`ANTHROPIC_BASE_URL`, Paperclip) move to Converge, so LiteLLM can be
+switched off. Done when Claude Code runs a session with tools, thinking
+and prompt caching through Converge against Claude on the Anthropic
+connection, and against `coder` on llama-swap.
+
+**This amends decision 2** ("Clients only ever see the OpenAI API") and
+the rule that Converge's own errors always use OpenAI's shape. Both stay
+true for every route except the two below. Approving this plan approves
+the amendment.
+
+Facts this rests on (checked 2026-11-18):
+
+- Claude Code's gateway protocol (code.claude.com/docs/en/llm-gateway-protocol):
+  `POST /v1/messages` (sent as `/v1/messages?beta=true`, so match the
+  path), optional `POST /v1/messages/count_tokens` (absent means Claude
+  Code estimates locally), optional `GET /v1/models` for its picker.
+  `ANTHROPIC_AUTH_TOKEN` is sent as `Authorization: Bearer`,
+  `ANTHROPIC_API_KEY` as `x-api-key`.
+- It requires pass-through: `anthropic-version`, `anthropic-beta` and
+  other `anthropic-*` headers forwarded verbatim (never allowlisted);
+  body fields (`cache_control`, `context_management`, `output_config`,
+  block-form `system`) unchanged; the `system` array's first block (the
+  attribution block) kept first; streams unbuffered with `ping` events
+  kept; error bodies, `retry-after` (integer seconds), `x-should-retry`
+  and `anthropic-ratelimit-unified-*` passed back unchanged. Rewriting a
+  body breaks beta header and field pairs and thinking signatures.
+- llama.cpp's `llama-server` serves `/v1/messages` and
+  `/v1/messages/count_tokens` itself (tools need `--jinja`, which every
+  llama-swap model has), and llama-swap routes both.
+- Model ids: the picker keeps only ids containing `claude` or
+  `anthropic`; any id works through `ANTHROPIC_MODEL` and
+  `ANTHROPIC_DEFAULT_*_MODEL`. Unknown ids are assumed to have a 1M
+  context window, so a local model needs `CLAUDE_CODE_MAX_CONTEXT_TOKENS`.
+
+### Routing: pass-through only (choice 1)
+
+- New endpoints `Endpoint::Messages` (`messages`) and
+  `Endpoint::CountTokens` (`messages/count_tokens`). The model is
+  resolved as for chat (personas included, see below), access and scope
+  as always.
+- **Anthropic connections** always take them natively.
+- **OpenAI connections** get a declared setting, `messages: native |
+  off` (default `off`, migration `0008_messages.sql`), like `responses`
+  and never probed. llama-swap is set to `native` by the admin. A model
+  on a connection with `off` gets `400` naming the setting, in
+  Anthropic's error shape.
+- Converge **does not translate** Messages to chat in M10. Gemini,
+  OpenRouter and OpenAI targets stay reachable through chat and
+  Responses as today; a translating path is a later milestone if a
+  Messages client ever needs one of them.
+
+### Request
+
+- **Auth**: `x-api-key: cvg_...` is accepted next to `Authorization:
+  Bearer` on every `/v1` route (Bearer wins when both are sent), same
+  shape check before hashing. So both of Claude Code's variables work.
+- **Body**: parsed once to read `model`; only `model` is rewritten to the
+  upstream name (plus the persona prompt, below). Every other field goes
+  up as received, unknown ones included. No `include_usage`, no
+  `max_tokens` fill, no dropped params: Messages requires `max_tokens`
+  and Claude Code always sends it.
+- **Headers up**: the connection's credential and extra headers as
+  usual; every `anthropic-*` request header from the client verbatim
+  (`anthropic-version` falls back to `anthropic::VERSION` when the
+  client sent none); the client's `Authorization` and `x-api-key` never
+  (they carry the Converge key). Connection extra headers win over a
+  client header of the same name. `x-claude-code-*` hint headers are not
+  forwarded.
+- Timeouts, limits and the body limit as on chat. Limits run before the
+  upstream call, as everywhere.
+
+### Answer
+
+- Streams byte for byte (`ping` and every other event untouched), JSON
+  answers and error bodies as received, status as received. Converge
+  adds no `[DONE]`, no `include_usage` filtering.
+- **Headers back**: `content-type`, `retry-after`, `x-should-retry`,
+  `request-id` and every `anthropic-*` response header. (On chat and
+  Responses nothing changes.)
+- **Usage** is read without changing the stream: `message_start`
+  (`input_tokens`, `cache_read_input_tokens`,
+  `cache_creation_input_tokens`) and `message_delta` (`output_tokens`),
+  or the JSON answer's `usage`, counted as in M5 (prompt = input plus
+  cache reads plus cache writes, cached = cache reads). The usage row's
+  endpoint is `messages`.
+- **Converge's own errors** on these two routes (401, unknown model,
+  scope, limits, `off` connection, upstream timeout or connect failure)
+  use Anthropic's shape `{"type": "error", "error": {"type", "message"}}`
+  with its types (`authentication_error`, `not_found_error`,
+  `rate_limit_error` with integer `retry-after`,
+  `invalid_request_error`, `api_error`, `overloaded_error`). A
+  tokens-per-day refusal has a `retry-after` far above 60 s, so Claude
+  Code shows it at once instead of retrying, which is what we want.
+
+### Personas on Messages (choice 2)
+
+- A persona works on `/v1/messages`: its model swap and its prompt. The
+  prompt goes in as a text block **right after the client's first
+  system block** (a string `system` becomes a block list first; no
+  `system` makes it the only block), so Claude Code's attribution block
+  stays first and the prompt is the same every turn (cache prefix and
+  thinking signatures hold). `replace` mode drops every client block but
+  the first.
+- Parameter defaults and locks are **not** applied on Messages (the body
+  is the client's); the persona page says so.
+- Editing a persona prompt in the middle of a Claude Code session
+  changes `system`, which can fail that session's next turn on a thinking
+  signature. The persona page notes it.
+- `count_tokens` applies the persona the same way, so counts match.
+
+### count_tokens (choice 3)
+
+Forwarded to `{base}/messages/count_tokens` on the same rules (auth,
+access, persona, headers). It writes no usage row and is outside the
+rpm, tokens and parallel limits: it generates nothing, Anthropic does
+not bill it, and Claude Code calls it often.
+
+### `/v1/models`
+
+Each entry gains `display_name` (a persona's title, else the id), which
+Claude Code's picker reads and OpenAI clients ignore. Nothing else
+changes. The picker hides ids without `claude` or `anthropic`; the
+operator doc says to use `ANTHROPIC_MODEL` or
+`ANTHROPIC_DEFAULT_*_MODEL` for local models rather than renaming them.
+
+### Tests
+
+- Pure: the Anthropic usage reader (stream and JSON, cache fields,
+  missing usage), persona insertion into `system` (absent, string, list
+  with and without an attribution-like first block, `replace`), the
+  Anthropic error body for each of Converge's own errors.
+- Integration on the stand-ins (the Anthropic one exists since M5; the
+  OpenAI one gains `/v1/messages` and `count_tokens` for a `native`
+  connection): `?beta=true` is matched; the body arrives byte-identical
+  but for `model` (and the persona block); `anthropic-beta` with unknown
+  values, `anthropic-version` and a made-up `anthropic-foo` arrive; the
+  client's key does not and the connection credential does; a stream
+  with `ping` events comes back byte for byte; an error body and
+  `retry-after`, `x-should-retry`, `anthropic-ratelimit-unified-*` come
+  back unchanged; `x-api-key` and Bearer both authenticate; `off`
+  connection, unknown model and a limit each give Anthropic-shaped
+  errors; `count_tokens` leaves no usage row and passes while a limit is
+  hit; a usage row for `messages` with cache tokens.
+- Bench: `make bench` gains a Messages stream run; the latency target is
+  unchanged.
+- The owner's check: Claude Code against Claude (tools, thinking,
+  caching visible in Usage) and against `coder`.
+
+### Operator doc (privacybox `docs/converge.md`)
+
+A short Claude Code section: `ANTHROPIC_BASE_URL=https://<converge host>`
+(no `/v1`), `ANTHROPIC_AUTH_TOKEN=cvg_...`; for a local model
+`ANTHROPIC_MODEL=coder` (or `ANTHROPIC_DEFAULT_*_MODEL`) and
+`CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768` to match llama-swap's `-c`; set
+the llama-swap connection's Messages setting to native.
+
+### Not in M10
+
+Translating Messages to chat for OpenAI-only upstreams; Messages in the
+Playground; the Message Batches and Files APIs; `HEAD /api/hello`
+(Claude Code's probe is best effort, a 404 is fine); Anthropic-shaped
+`/v1/models` paging (`has_more`): Claude Code asks for `limit=1000`.
+
+### Three choices for the owner
+
+1. **Pass-through only, no translation** (recommended). Claude and
+   llama-swap, the two targets Claude Code would use, both speak Messages
+   natively, so M10 is mostly routing and headers, and Converge keeps
+   decision 3's "pass-through by default". Claude Code's protocol also
+   punishes rewriting, which a translation is. The alternative is a
+   translator (Messages to chat and back, streams included, the reverse
+   of M5) for Gemini, OpenRouter and OpenAI targets: roughly M5's size
+   again, for clients that have no need of it today.
+2. **Personas work on Messages, prompt as the second system block, no
+   parameter defaults** (recommended). Pointing Claude Code at a persona
+   lets the admin swap the model behind it without touching any
+   machine, the same reason personas exist. The alternative is refusing
+   personas on `/v1/messages` with a `400`, which is simpler but makes
+   Claude Code the one client that cannot follow a model swap.
+3. **`count_tokens` without usage rows or limits** (recommended). It is
+   free upstream and frequent, so rows would bury real usage and limits
+   would only make Claude Code's context meter guess. The alternative
+   counts it as a request (rpm and parallel) with a zero-token row.
+
+## M11 plan: context windows (approved by the owner 2026-12-01, both choices as recommended)
+
+Goal: every model in `/v1/models` says how large its context window is, so
+clients size their history per model instead of guessing. Done when Hermes,
+with no `context_length` in its own config, shows 32K for `local/smart`
+and the real window for an OpenRouter model, and compresses a long Matrix
+room before llama-server rejects it. Independent of M10; it can ship first.
+
+Why (2026-12-01): `/v1/models` carries no window, so a client that sizes
+history itself falls back to a guess. Hermes guessed 256K for a llama-swap
+model served at `-c 32768` and sent a Matrix room's whole history until
+llama-server refused it. Hermes's only other fix is a per-model table in
+its own config, which every client would need again; the window belongs
+to the model, and the model lives here.
+
+Facts this rests on (checked 2026-12-01):
+
+- Hermes (`agent/model_metadata.py`) reads `{base_url}/models` and takes
+  the first of `context_length`, `context_window`, `max_model_len`,
+  `max_input_tokens` and similar keys from the matching entry, searching
+  nested objects too. With none found it falls back to 256K.
+- OpenRouter's `/models` puts `context_length` at the top of each entry.
+  llama-swap, OpenAI and Gemini's compatible endpoint list none.
+- The window is the upstream's setting, not the model's maximum: llama-swap
+  serves Qwen3.6 at `-c 32768` although the model supports far more. So it
+  is declared by the admin, never probed from the model name.
+
+### What changes
+
+- **Migration `0008_context_window.sql`**: `ALTER TABLE models ADD COLUMN
+  context_window integer CHECK (context_window > 0)`. Null means unknown,
+  which is every existing row.
+- **The model row** on Connections gets a "context" number field (tokens,
+  empty for unknown) next to its switches, saved by the same form
+  (`set_model_switches` takes it). The field's title says it must match
+  the upstream's actual setting, e.g. llama-swap's `-c`.
+- **Snapshot**: `ModelEntry.context_window: Option<u32>`.
+- **`/v1/models`**: a model with a window gets `"context_length": N` at the
+  top level of its entry (choice 2); unknown stays absent, never `0` or a
+  default. A persona entry carries its current model's window, so swapping
+  the model behind a persona changes what clients see on their next fetch.
+  `/v1/models/{id}` the same.
+- **Import** (choice 1): the import page reads `context_length` from each
+  upstream entry when present and shows it in the row; importing writes it
+  as the new model's window. Models already added are never touched by an
+  import, as now.
+- **Users' Models page** shows the window next to each id ("32K context"),
+  or nothing when unknown.
+
+### Not in M11
+
+Converge does not count tokens or refuse requests over the window: the
+upstream already does, and a local count would be a guess for most models.
+No separate output-token limit. The Anthropic-shaped `/v1/models` of M10 is
+unchanged; Claude Code still takes `CLAUDE_CODE_MAX_CONTEXT_TOKENS`.
+
+### Tests
+
+- Pure: the import parser takes `context_length` when present and ignores
+  a missing, zero, negative or non-numeric one.
+- `proxy_pg.rs`: `/v1/models` and `/v1/models/{id}` carry `context_length`
+  for a model with a window and omit it for one without; a persona shows
+  its model's window, and the new model's after a swap; the next fetch
+  after an admin edit shows the new value (snapshot reload).
+- `web_pg.rs`: saving the field sets, changes and clears it; zero,
+  negative and text are refused; import from a stand-in upstream that
+  lists `context_length` fills it and leaves existing models alone.
+
+### Operator doc (privacybox `docs/converge.md`)
+
+Set each model's context to the upstream's real window (llama-swap: its
+`-c`). `docs/hermes.md` then needs no `context_length` (that line, added
+2026-12-01 for the LiteLLM path, goes once Hermes points at Converge).
+
+### Two choices for the owner
+
+1. **Import fills the window from the upstream's own list** (recommended).
+   OpenRouter states every model's window, so its imports arrive complete;
+   it is the upstream's own declaration, shown before saving and editable
+   after, never a guess from a name. The alternative is typing every
+   window by hand.
+2. **Top-level `context_length` in `/v1/models`** (recommended). It is
+   OpenRouter's name and the first key Hermes looks for, so other clients
+   that read OpenRouter-style lists find it too; OpenAI clients ignore
+   unknown fields. The alternative is keeping it inside the `converge`
+   object, which Hermes would still find but most other clients would not.
+
+### Built (2026-12-01)
+
+As planned, with these specifics:
+
+- **`core::context`** (pure): `from_entry` reads a whole-number top-level
+  `context_length` from an upstream entry (anything else is unknown, also
+  a nested one such as `top_provider.context_length`), `parse_field` reads
+  the form value (empty is unknown; zero, negative, fractions, text and
+  values over the `integer` column are refused), `label` gives "32K",
+  "128K", "200K", "1M".
+- **Store**: `upstream_models` returns `UpstreamModel { id, context_window }`
+  (Test connection still counts them); `add_models` takes `Pick`s, writing
+  each window in the same transaction; `set_model_context` sets or clears
+  it. `set_model_switches` is unchanged.
+- **Model row**: a "context" number field. A form without the field
+  leaves the window as it is, empty clears it, a refused value changes
+  nothing (it is checked before the rename). The import page shows a
+  "context" field per row, filled when the upstream states one and
+  editable before importing. Both use a new `.context-field` component.
+- **No admin API work**: the plan named `/api/v1/models`, but Converge has
+  no JSON admin API; the website is the only admin surface.
+- **The stand-in upstream** now states `context_length: 32768` for
+  `Beta-2` and nothing for `alpha`.
+
+## Release 0.4.0 (prepared 2026-12-01)
+
+M11 plus release housekeeping. Checked with fmt, clippy and the full suite
+on Postgres 17, and in headless Chromium against the demo seed (phone and
+desktop widths, an A/B against a build with HTMX 2.0.4).
+
+- **Version** 0.3.0 to 0.4.0: a migration and a new `/v1/models` field.
+- **`cargo update`**: semver-compatible updates only (about 45 crates,
+  among them hyper 1.13, rustls-webpki 0.103.17, url and uuid). One new
+  transitive crate, `utf_types` (through `utf8_iter`); `cargo deny` checks
+  it in CI.
+- **HTMX 2.0.4 to 2.0.11** (see Crates for the sha256). Changes in that
+  range that could touch us are already neutralized by our `htmx-config`
+  (no indicator styles, no history cache, refresh on a history miss, no
+  eval, no script tags) and the CSP. Boosted links, un-boosted Playground
+  links, fragment targets, form saves, errors and Back were clicked through.
+- **Fixed: Cancel on a `data-confirm` question still submitted** (older
+  than 2.0.4, found in that A/B). With `hx-boost` on the body, HTMX's
+  submit listener sits on the form and ran before the bubbling listener in
+  `app.js`, so removing a model, connection or persona and revoking a key
+  went through on Cancel. The listener now runs in the capture phase and
+  stops the event. Browser-only, so no Rust test covers it.
+- **Fixed: a refused boosted form left its POST address in the address
+  bar** (also older), so a reload or Back after a hop gave a 405 on a
+  POST-only route. Web errors now send `hx-push-url: false`; `web_pg.rs`
+  asserts the header.
+
+## Deferred upgrades (noted 2026-12-01)
+
+Not taken into 0.4.0 on purpose; each wants its own milestone.
+
+- **The crypto crates' new major lines**: `argon2` 0.6, `chacha20poly1305`
+  0.11, `sha2` 0.11, with `getrandom` 0.4 and `base64` 0.23. Their APIs
+  change in exactly the code that hashes passwords and seals connection
+  credentials. Done when tests prove that password hashes and sealed
+  credentials written by 0.4.0 still verify and open after the upgrade
+  (fixtures made with the old crates), and nothing else changes.
+- **`sqlx` 0.9**: needs rustc 1.94, so it comes with a toolchain bump from
+  1.92 (`rust-toolchain.toml`, `rust-version`, CI and the dev image
+  together). Runtime queries only, so no offline query data is involved.
+
 ## Milestones
 
 | | Scope | Done when |
@@ -1437,7 +1778,9 @@ is a later option.
 | M7 | privacybox `apps/converge` + docs, LiteLLM side by side (built 2026-10-29) | the owner switches clients over |
 | M8 | Playground: chat columns, persona drafts, per-answer timing (built 2026-10-30) | the owner tunes and saves a persona there and compares it on two models |
 | M9 | Editing keys: name, reach, expiry (built 2026-10-31) | an "everything" key is narrowed and widened again without touching its service |
-| Later | Teams, cost budgets, transcription | |
+| M10 | Anthropic Messages in: `/v1/messages` and `count_tokens` pass-through, `x-api-key`, personas (plan drafted 2026-11-18, awaiting the owner) | Claude Code works through Converge against Claude and against `coder`; LiteLLM is switched off |
+| M11 | Context windows: per-model window, `context_length` in `/v1/models`, filled on import (built 2026-12-01) | Hermes shows each model's real window with nothing in its own config and compresses a long Matrix room in time |
+| Later | Teams, cost budgets, transcription, Messages translation for OpenAI-only upstreams, the deferred upgrades (crypto crates' majors; sqlx 0.9 with rustc 1.94) | |
 
 ## Settled answers (2026-10-29)
 

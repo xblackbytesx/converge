@@ -38,6 +38,7 @@
         <label class="checkbox"><input type="checkbox" name="enabled" value="on"{% if m.enabled %} checked{% endif %}> enabled</label>
         <label class="checkbox" title="{% if v.anthropic() %}Ask Claude for summarized thinking, shown as reasoning{% else %}Reasoning items in translated /v1/responses answers{% endif %}"><input type="checkbox" name="reasoning" value="on"{% if m.reasoning_items %} checked{% endif %}> reasoning</label>
         {% if v.anthropic() %}<label class="checkbox" title="Anthropic prompt caching: follow-up requests read the repeated start of the conversation at a fraction of the price"><input type="checkbox" name="cache" value="on"{% if m.prompt_cache %} checked{% endif %}> cache</label>{% else %}{% if m.prompt_cache %}<input type="hidden" name="cache" value="on">{% endif %}{% endif %}
+        <label class="context-field" title="Context window in tokens, as the upstream actually serves it (llama-swap: its -c). Shown to clients in /v1/models. Empty is unknown.">context <input type="number" name="context" value="{{ m.context }}" min="1" step="1" inputmode="numeric" placeholder="unknown" aria-label="Context window in tokens"></label>
         <button type="submit" class="compact">Save</button>
       </form>
       <div class="row-actions">

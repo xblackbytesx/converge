@@ -5,6 +5,7 @@
 //! Messages (`anthropic`); see AGENTS.md.
 
 pub mod anthropic;
+pub mod context;
 pub mod limits;
 pub mod names;
 pub mod openai;

@@ -5,7 +5,7 @@
 <header class="page-header">
   <div>
     <h1>Import models from {{ name }}</h1>
-    {% if error.is_none() %}<p class="meta">Tick the models to offer. The id is what clients send as <code>model</code>; change it now or later.</p>{% endif %}
+    {% if error.is_none() %}<p class="meta">Tick the models to offer. The id is what clients send as <code>model</code>; change it now or later. The context is the window the upstream states, if any; check it matches what it actually serves.</p>{% endif %}
   </div>
 </header>
 {% if let Some(e) = error %}
@@ -23,6 +23,7 @@
       <label class="checkbox row-main"><input type="checkbox" name="on_{{ loop.index }}" value="on" aria-label="Import {{ r.upstream }}"> <code>{{ r.upstream }}</code></label>
       <input type="hidden" name="up_{{ loop.index }}" value="{{ r.upstream }}">
       <input class="row-form" type="text" name="pub_{{ loop.index }}" value="{{ r.suggested }}" maxlength="100" aria-label="Model id for {{ r.upstream }}">
+      <label class="context-field" title="Context window in tokens. Filled in when the upstream states it; empty is unknown.">context <input type="number" name="ctx_{{ loop.index }}" value="{{ r.context }}" min="1" step="1" inputmode="numeric" placeholder="unknown" aria-label="Context window for {{ r.upstream }}"></label>
       {% endif %}
     </li>
     {% endfor %}

@@ -15,7 +15,7 @@
   <ul class="rows">
     {% for m in models %}
     <li>
-      <div class="row-main"><span class="row-title"><code>{{ m.public_id }}</code></span><span class="meta">{{ m.connection }}</span></div>
+      <div class="row-main"><span class="row-title"><code>{{ m.public_id }}</code></span><span class="meta">{{ m.connection }}{% if !m.context.is_empty() %} · {{ m.context }}{% endif %}</span></div>
       <div class="row-actions"><a class="button compact" hx-boost="false" href="/playground?pick={{ m.public_id }}">Playground</a></div>
     </li>
     {% endfor %}

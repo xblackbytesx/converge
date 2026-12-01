@@ -94,7 +94,7 @@ fn embed(body: &'static [u8]) -> Asset {
 static CSS: LazyLock<Asset> = LazyLock::new(|| embed(include_bytes!("../../static/app.css")));
 static JS: LazyLock<Asset> = LazyLock::new(|| embed(include_bytes!("../../static/app.js")));
 static PLAYGROUND: LazyLock<Asset> = LazyLock::new(|| embed(include_bytes!("../../static/playground.js")));
-/// htmx 2.0.4, vendored. sha256 in AGENTS.md.
+/// htmx 2.0.11, vendored. sha256 in AGENTS.md.
 static HTMX: LazyLock<Asset> = LazyLock::new(|| embed(include_bytes!("../../static/htmx.min.js")));
 
 /// `no-cache` + ETag: a deploy is picked up on the next page view, and every
