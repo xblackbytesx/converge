@@ -3,12 +3,13 @@
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div>
+  <div class="page-title">
+    <p class="eyebrow">Access</p>
     <h1>Usage</h1>
-    <p class="meta">{{ period }}{% if !whose.is_empty() %}, {{ whose }}{% endif %}. Days in your time zone. Counts only: prompts and replies are never stored.</p>
+    <p class="lede">{{ period }}{% if !whose.is_empty() %}, {{ whose }}{% endif %}. Days in your time zone. Counts only: prompts and replies are never stored.</p>
   </div>
 </header>
-<form method="get" action="/usage" class="panel field-row">
+<form method="get" action="/usage" class="toolbar">
   <select name="range" aria-label="Period">
     {% for r in ranges %}<option value="{{ r.value }}"{% if r.selected %} selected{% endif %}>{{ r.label }}</option>{% endfor %}
   </select>
@@ -19,20 +20,20 @@
   </select>
   {% endif %}
   <button type="submit">Show</button>
-  <a class="button quiet push" href="/usage.csv?{{ query }}" download>Download CSV</a>
+  <a class="button push" href="/usage.csv?{{ query }}" download>Download CSV</a>
 </form>
 <div class="stats">
-  {% for t in tiles %}<div class="stat"><span class="hint">{{ t.label }}</span><strong>{{ t.value }}</strong><span class="hint">{{ t.sub }}</span></div>{% endfor %}
+  {% for t in tiles %}<div class="stat"><span class="stat-label">{{ t.label }}</span><strong>{{ t.value }}</strong><span class="hint">{{ t.sub }}</span></div>{% endfor %}
 </div>
 {% if !limits.is_empty() %}
 <section class="panel">
-  <h2>Limits</h2>
-  <ul class="plain">{% for l in limits %}<li>{{ l }}</li>{% endfor %}</ul>
+  <header class="section-head"><h2>Limits</h2></header>
+  <ul class="plain limits">{% for l in limits %}<li>{{ l }}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 <div class="panels reports">
 <section class="panel">
-  <h2>Per day</h2>
+  <header class="section-head"><h2>Per day</h2></header>
   <div class="table-scroll" tabindex="0" role="region" aria-label="Per day">
   <table class="data">
     <thead><tr><th scope="col">Day</th><th scope="col" class="num">Requests</th><th scope="col" class="num">Tokens</th><th scope="col" class="meter"><span class="visually-hidden">Tokens, compared</span></th></tr></thead>
@@ -46,7 +47,7 @@
 </section>
 {% for b in breakdowns %}
 <section class="panel">
-  <h2>{{ b.title }}</h2>
+  <header class="section-head"><h2>{{ b.title }}</h2></header>
   {% if b.rows.is_empty() %}<p class="empty">Nothing in this period.</p>{% else %}
   <div class="table-scroll" tabindex="0" role="region" aria-label="{{ b.title }}">
   <table class="data">
@@ -63,7 +64,7 @@
 {% endfor %}
 </div>
 <section class="panel">
-  <h2>Requests</h2>
+  <header class="section-head"><h2>Requests</h2></header>
   {% if rows.is_empty() %}<p class="empty">Nothing in this period.</p>{% else %}
   <div class="table-scroll" tabindex="0" role="region" aria-label="Requests">
   <table class="data">

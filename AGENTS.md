@@ -51,7 +51,7 @@ as a pinned release binary and checks its published sha256 before running
 it; bump `v=` in both workflows together. The dev image builds it from
 source (`cargo install --locked`).
 
-Agent sandbox fallback (no Docker): rustup toolchain `1.92.0`, a scratch
+Agent sandbox fallback (no Docker): rustup toolchain `1.100.1`, a scratch
 `CARGO_TARGET_DIR`, and a throwaway Postgres 17 from the zonky
 embedded-postgres binaries; point `CONVERGE_TEST_DATABASE_URL` at it.
 Integration tests create and drop their own database and print `SKIP` when the
@@ -71,7 +71,8 @@ make it pass.
 | `crates/core` (`converge-core`) | wire types, persona application, Anthropic translation (request, response, SSE), SSE usage scanner, key format, model name rules, limit arithmetic | Pure: no IO, no clock (time is passed in), no randomness |
 | `crates/server` (`converge-server`) | axum + sqlx + askama/HTMX website, `/v1` proxy, upstream clients, usage writer, CLI | Runtime sqlx queries only (no `query!`), so builds never need a database |
 
-Pins (same as the siblings): rust 1.92, axum 0.8, sqlx 0.8, askama 0.16,
+Pins: rust 1.100.1 (ahead of the siblings since 2026-12-01: sqlx 0.9 needs
+1.94 or later), axum 0.8, sqlx 0.9, jiff 1 (with `jiff-sqlx`), askama 0.16,
 reqwest 0.13 on rustls/ring, HTMX 2.0.11 vendored (`static/htmx.min.js`, sha256
 `d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`, from the npm
 tarball checked against the registry's sha512; 2026-12-01). Postgres
@@ -99,7 +100,8 @@ memory.
   upstream client; `proxy.rs`: `/v1`; `usage.rs`: the usage writer;
   `connections.rs`: connections, models and the shared public id
   namespace; `personas.rs`: personas and their history; `keys.rs`: keys,
-  key scopes and grants; `crypto.rs`: sealing (from slopstream-server).
+  key scopes and grants; `crypto.rs`: sealing (from slopstream-server);
+  `clock.rs`: time, zones and the database timestamp wrapper (jiff).
 - `server/src/web/*`: pages. `connections.rs` (Connections for admins,
   Models for users), `personas.rs` (Personas, the persona editor),
   `playground.rs` (the Playground; its script is `static/playground.js`),
@@ -367,7 +369,7 @@ separate top-level pages, never mixed in one list.
 - Admin also: users and invites, grants, keys, usage.
 - User: own keys, own usage, and the same two pages read-only (Personas with
   descriptions, Models they can use). No external assets; strict CSP; the
-  design system below (shared with WordWarZ).
+  design system below (Converge's own since 2026-12-01).
 
 ## Performance
 
@@ -1385,46 +1387,58 @@ As planned, with these specifics:
   an admin cannot hand a key more than its owner may use (the request path
   intersects with the owner's grants anyway).
 
-## Website design system (built 2026-11-04)
+## Website design system (rebuilt 2026-12-01)
 
-The stylesheet was rebuilt mobile first on the same small design system as
-WordWarZ (`wordwarz-server` decision 29): reset, tokens and base layers are
-the same file content; the components layer is Converge's own. Kept in
-step by hand for now; a shared, standalone design system for all projects
-is a later option.
+The owner asked to move away from the first design (the small system shared
+with WordWarZ, 2026-11-04) and stop iterating on it: Converge now has its
+own console design, built for dense admin data. It no longer follows
+WordWarZ's layers; the principles stay (semantic classes, tokens, mobile
+first, no external assets).
 
-- **Layers** `reset, tokens, base, components`. Colours are `light-dark()`
-  tokens, tints `color-mix`, never new hex values. Type and space are rem
-  scales (`--step-*`, `--space-*`) so zoom and the browser's text size
-  scale everything; `clamp()` keeps a rem term. Logical properties
-  throughout.
-- **Semantic classes only**, no utilities: `.page-header` and
-  `.page-actions`, `.panel` and `.panels` (`.reports` for panels holding a
-  table each), `.with-aside` (`.main-column`, `.side-column`), `.rows`
-  (`.row-main`, `.row-title`, `.row-actions`, `.row-form`, `.row-more`),
-  `.cards` and `.card-link`, `.stats` and `.stat`, `.table-scroll` and
-  `table.data`, `.form`, `.field`, `.field-grid`, `.field-row`,
-  `.checkbox`, `.checklist`, `.form-actions`, `.disclosure`, `.notice`
-  (`.error`, `.ok`, `.warn`), `.callout`, `.badge`, `.copy-line`,
-  `.code-block`, `.params`/`.param`, and the Playground's `pg-*`. Buttons:
-  `.primary`, `.danger`, `.quiet`, `.compact`. State is an attribute where
-  HTML has one (`aria-current` from `Nav::on`, `disabled`, `hidden`), else
-  `.off` for a disabled thing.
-- **Intrinsic first**: wrapping flex rows and auto-fit grids do the
-  responsive work. Every one-column grid uses a `minmax(0, 1fr)` column (an
-  auto one grows to its widest control). The only query is the header's
-  container query (its sections scroll, so they never force a wrap).
-  `.table-scroll` is positioned so visually hidden labels inside it cannot
-  widen the page.
-- **Page width is a setting per person** (`users.page_width`, `0007`,
-  Settings, Layout, `POST /settings/layout`): `full` (the default: tables
-  and lists use the window) or `comfortable` (centred, at most 80rem). It
-  travels as `data-width` on the header; `:root:has()` turns it into the
-  `--page` token, so header and page agree. The Playground always uses the
-  full window. Prose keeps its measure (`p` max 65ch) in both.
-- `tests/demo_seed.rs` (ignored) builds a demo database for screenshots and
-  design work. Check pages at 360 and 1440+ px, in dark mode and at 24 px
-  base text; content must never be wider than the viewport.
+- **Layers** `reset, tokens, base, shell, components, playground`. Color
+  roles are `light-dark()` tokens (oklch), tints are `color-mix`; one
+  violet `--accent` (brand, focus, current page) with a teal `--accent-2`
+  only in gradients (logo, avatars, stat rules, meters); `--good`,
+  `--caution`, `--danger` only for state. Type and space are rem scales
+  (`--step-*`, `--space-*`), a compact scale for dense pages. Logical
+  properties throughout. Nothing external: system fonts, inline SVG icons
+  and logo (`templates/logo.html`), a select chevron drawn with gradients
+  (`img-src 'self'` rules out data URIs).
+- **Shell**: one `nav.html` for every width. A `.sidebar` (grouped
+  Gateway / Access, icons, account and log out at the foot) that is a
+  `popover` sheet opened from the `.topbar` below 60rem (light dismiss,
+  Escape and focus with no script) and a sticky grid column from 60rem up,
+  the stylesheet's only media query besides `.with-aside`. The page width
+  setting travels as `data-width` on the sidebar.
+- **Page anatomy**: `.page-header` with `.page-title` (`.eyebrow` for the
+  section or a breadcrumb back, `h1`, `.lede`) and `.page-actions`;
+  `.panel` (`.flush` for lists edge to edge, `.accent-panel` for "create"
+  panels, `.danger-zone`), `.panel-header`/`.panel-title`/`.panel-actions`,
+  `.section-head`, `.count`; `.empty-state` for nothing-yet pages.
+- **Data components**: `.rows` (with `.facts` for labelled values, an
+  `.avatar` where a row is a person); `.model-table` on Connections and
+  `.import-table` on Import stack per item on narrow panels and turn into
+  aligned columns by container query (models use subgrid so every row
+  shares the header's tracks; each row's Save sits in the actions column
+  through `form=`); `.stats`/`.stat`, `.toolbar`, `.table-scroll` with
+  `table.data` (sticky first column, tabular numbers); `.status` dots and
+  `.badge` (`.accent`, `.ok`, `.warn`, `.error`); `code` is a chip, the
+  way ids read everywhere.
+- **Kept**: buttons `.primary`, `.danger`, `.quiet`, `.compact`; forms
+  (`.form`, `.field`, `.field-grid`, `.field-row`, `.checkbox`,
+  `.checklist`, `.form-actions`, `.sticky-actions` on long forms,
+  `.context-field`); `.disclosure`, `.notice`, `.callout`, `.copy-line`,
+  `.code-block`, `.cards`/`.card-link`, `.params`, `.sheet`, and the
+  Playground's `pg-*` (playground.js builds those). State is an attribute
+  where HTML has one (`aria-current`, `disabled`, `hidden`), else `.off`.
+- **Intrinsic first**: wrapping flex rows and auto-fit grids; every
+  one-column grid uses `minmax(0, 1fr)`. Page width stays a setting per
+  person (`full` default, `comfortable` 78rem); the Playground always uses
+  the full window.
+- **Checked** with `tests/demo_seed.rs` in headless Chromium: every page at
+  390 and 1440 px, light and dark, none wider than the viewport, no console
+  errors; plus model Save, a refused save, Cancel on a confirm, boosted
+  navigation and Back, and the phone menu (open, Escape, navigate).
 
 ## M10 plan: Anthropic Messages in (draft 2026-11-18, awaiting the owner)
 
@@ -1751,9 +1765,35 @@ desktop widths, an A/B against a build with HTMX 2.0.4).
   POST-only route. Web errors now send `hx-push-url: false`; `web_pg.rs`
   asserts the header.
 
+## Release 0.5.0 (prepared 2026-12-01)
+
+After 0.4.0 shipped, chrono and chrono-tz were declared unmaintained
+(RUSTSEC-2026-0543, RUSTSEC-2026-0555), which failed `cargo deny`; the owner
+asked for the sqlx 0.9 step, the move off chrono and a new website design
+in one release. Checked with fmt, clippy, the full suite (120 tests) and the
+release bench (+0.31 ms p50) on Postgres 17, and in headless Chromium.
+
+- **Version** 0.4.0 to 0.5.0.
+- **Rust 1.92 to 1.100.1** (`rust-toolchain.toml`, `rust-version`, both
+  Dockerfiles, the README badge; CI reads the toolchain file). Its cargo
+  flagged `serde` as unused in `converge-core`; removed.
+- **sqlx 0.8.6 to 0.9.1.** SQL built with `format!` must now be marked
+  `sqlx::AssertSqlSafe(...)`: every such query only splices our own
+  constants (column lists, table names from a fixed set), never input.
+- **chrono and chrono-tz to jiff 1** with `jiff-sqlx` (sqlx has no jiff
+  feature). `src/clock.rs` holds every conversion: `Ts` is the database
+  wrapper at the query edge, `Tz` is `jiff::tz::TimeZone` with the zone
+  database compiled in (`tzdb-bundle-always`, so names never depend on the
+  image). Local days, midnight resets (a DST gap starts the day at the first
+  moment that exists) and month spans behave as before; new unit tests cover
+  them, and the existing usage-period and token-reset tests pass unchanged
+  apart from timestamp formatting. The two `deny.toml` ignores are gone.
+- **The website redesign** (see Website design system).
+
 ## Deferred upgrades (noted 2026-12-01)
 
-Not taken into 0.4.0 on purpose; each wants its own milestone.
+Not taken into 0.4.0 or 0.5.0 on purpose; it wants its own milestone.
+(sqlx 0.9 and the jiff move, listed here first, went into 0.5.0.)
 
 - **The crypto crates' new major lines**: `argon2` 0.6, `chacha20poly1305`
   0.11, `sha2` 0.11, with `getrandom` 0.4 and `base64` 0.23. Their APIs
@@ -1761,16 +1801,6 @@ Not taken into 0.4.0 on purpose; each wants its own milestone.
   credentials. Done when tests prove that password hashes and sealed
   credentials written by 0.4.0 still verify and open after the upgrade
   (fixtures made with the old crates), and nothing else changes.
-- **`sqlx` 0.9**: needs rustc 1.94, so it comes with a toolchain bump from
-  1.92 (`rust-toolchain.toml`, `rust-version`, CI and the dev image
-  together). Runtime queries only, so no offline query data is involved.
-- **`chrono` and `chrono-tz` to `jiff`**: both were declared unmaintained
-  (RUSTSEC-2026-0543, RUSTSEC-2026-0555; no vulnerability) after 0.4.0 was
-  tagged, and `deny.toml` ignores them until then. sqlx 0.8 maps
-  timestamps to chrono, so the move goes with the sqlx 0.9 step (check
-  its jiff support then; `time` is the fallback). Done when both ignore
-  entries are gone and stored timestamps and per-user time zones read
-  back the same.
 
 ## Milestones
 
@@ -1787,7 +1817,7 @@ Not taken into 0.4.0 on purpose; each wants its own milestone.
 | M9 | Editing keys: name, reach, expiry (built 2026-10-31) | an "everything" key is narrowed and widened again without touching its service |
 | M10 | Anthropic Messages in: `/v1/messages` and `count_tokens` pass-through, `x-api-key`, personas (plan drafted 2026-11-18, awaiting the owner) | Claude Code works through Converge against Claude and against `coder`; LiteLLM is switched off |
 | M11 | Context windows: per-model window, `context_length` in `/v1/models`, filled on import (built 2026-12-01) | Hermes shows each model's real window with nothing in its own config and compresses a long Matrix room in time |
-| Later | Teams, cost budgets, transcription, Messages translation for OpenAI-only upstreams, the deferred upgrades (crypto crates' majors; sqlx 0.9 with rustc 1.94) | |
+| Later | Teams, cost budgets, transcription, Messages translation for OpenAI-only upstreams, the deferred upgrade (the crypto crates' majors) | |
 
 ## Settled answers (2026-10-29)
 

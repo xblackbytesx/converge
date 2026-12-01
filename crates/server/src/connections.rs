@@ -2,6 +2,7 @@
 //! credentials, and the two calls to the upstream the website makes ("test"
 //! and "import"), both a plain `GET {base_url}/models`.
 
+use sqlx::AssertSqlSafe;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -250,9 +251,9 @@ pub async fn delete(pool: &PgPool, id: Uuid) -> Result<()> {
     .await?;
     in_use(&users)?;
     for table in ["grants", "key_scopes"] {
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "DELETE FROM {table} WHERE target_kind = 'model' AND target_id IN (SELECT id FROM models WHERE connection_id = $1)"
-        ))
+        )))
         .bind(id)
         .execute(&mut *tx)
         .await?;
@@ -578,7 +579,7 @@ pub async fn delete_model(pool: &PgPool, id: Uuid) -> Result<()> {
         .await?;
     in_use(&users)?;
     for table in ["grants", "key_scopes"] {
-        sqlx::query(&format!("DELETE FROM {table} WHERE target_kind = 'model' AND target_id = $1"))
+        sqlx::query(AssertSqlSafe(format!("DELETE FROM {table} WHERE target_kind = 'model' AND target_id = $1")))
             .bind(id)
             .execute(&mut *tx)
             .await?;

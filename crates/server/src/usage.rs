@@ -7,7 +7,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+
+use crate::clock;
 use sqlx::{PgPool, QueryBuilder};
 use tokio::sync::{mpsc, oneshot};
 use uuid::Uuid;
@@ -18,7 +20,7 @@ const EVERY: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
 pub struct Record {
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     pub principal: Uuid,
     /// None: an admin's Try it on the website.
     pub key: Option<Uuid>,
@@ -133,7 +135,7 @@ async fn write(pool: &PgPool, batch: &mut Vec<Record>) {
          persona_id, persona_name, limited) ",
     );
     q.push_values(batch.iter(), |mut b, r| {
-        b.push_bind(r.at)
+        b.push_bind(clock::ts(r.at))
             .push_bind(r.principal)
             .push_bind(r.key)
             .push_bind(r.model)
@@ -182,7 +184,7 @@ async fn write_one(pool: &PgPool, r: &Record) {
                  (SELECT id FROM models WHERE id = $4), $5, (SELECT id FROM connections WHERE id = $6),
                  $7, $8, $9, $10, $11, $12, $13, $14, $15, (SELECT id FROM personas WHERE id = $16), $17, $18)",
     )
-    .bind(r.at)
+    .bind(clock::ts(r.at))
     .bind(r.principal)
     .bind(r.key)
     .bind(r.model)

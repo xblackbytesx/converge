@@ -3,23 +3,28 @@
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div>
+  <div class="page-title">
+    <p class="eyebrow">Gateway</p>
     <h1>Personas</h1>
-    <p class="meta">Named system prompts built on a model, picked in any client like a model. {% if admin %}The model behind a persona can be swapped at any time without clients noticing.{% else %}Send the id as <code>model</code>.{% endif %}</p>
+    <p class="lede">Named system prompts built on a model, picked in any client like a model. {% if admin %}The model behind a persona can be swapped at any time without clients noticing.{% else %}Send the id as <code>model</code>.{% endif %}</p>
   </div>
   {% if admin %}<div class="page-actions"><a class="button primary" href="/personas/new">New persona</a></div>{% endif %}
 </header>
 {% if cards.is_empty() %}
-<section class="panel"><p class="empty">{% if admin %}No personas yet. Create one on any model under <a href="/connections">Connections</a>.{% else %}No personas have been shared with you yet.{% endif %}</p></section>
+<section class="empty-state">
+  <h2>No personas yet</h2>
+  <p>{% if admin %}Create one on any model under <a href="/connections">Connections</a>.{% else %}No personas have been shared with you yet.{% endif %}</p>
+  {% if admin %}<a class="button primary" href="/personas/new">New persona</a>{% endif %}
+</section>
 {% else %}
 <div class="cards">
   {% for c in cards %}
   <a class="card-link{% if c.paused || !c.enabled %} off{% endif %}" href="/personas/{{ c.id }}">
+    <span class="card-top"><span class="avatar" aria-hidden="true">{{ c.initial() }}</span>{% if !c.enabled %}<span class="badge warn">disabled</span>{% else if c.paused %}<span class="badge warn">paused</span>{% endif %}</span>
     <h2>{{ c.title }}</h2>
-    <p><code>{{ c.public_id }}</code>
-      {% if !c.enabled %}<span class="badge warn">disabled</span>{% else if c.paused %}<span class="badge warn">paused</span>{% endif %}</p>
+    <p><code>{{ c.public_id }}</code></p>
     {% if !c.description.is_empty() %}<p class="meta">{{ c.description }}</p>{% endif %}
-    {% if admin %}<p class="hint">on <code>{{ c.model }}</code></p>{% endif %}
+    {% if admin %}<p class="card-foot hint">on <code>{{ c.model }}</code></p>{% endif %}
   </a>
   {% endfor %}
 </div>

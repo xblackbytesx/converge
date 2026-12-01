@@ -2,8 +2,9 @@
 {% block title %}Join · Converge{% endblock %}
 {% block main_class %}auth{% endblock %}
 {% block content %}
-<section class="panel">
-  <header class="panel-header">
+<section class="panel auth-panel">
+  <header class="auth-head">
+    {% include "logo.html" %}
     <h1 class="wordmark">Converge</h1>
     {% if valid %}<p class="meta">You were invited{% if admin %} as an admin{% endif %}. Create your account.</p>{% endif %}
   </header>

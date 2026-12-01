@@ -14,12 +14,6 @@ ignore = [
   # have; it never runs in the server. No askama release replaces it yet
   # (0.16.1, 2026-10-29). Drop this entry when askama moves to `toml`.
   { id = "RUSTSEC-2026-0374", reason = "compile-time only, via askama_derive; no fixed askama yet" },
-  # chrono and chrono-tz, unmaintained (no vulnerability; announced
-  # 2026-11, chronotope/chrono#1768). sqlx 0.8 needs chrono for its
-  # timestamp types, so leaving it waits for the sqlx 0.9 step (AGENTS.md,
-  # Deferred upgrades). Drop both entries when Converge is on jiff.
-  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; jiff move deferred with sqlx 0.9" },
-  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained, no vulnerability; jiff move deferred with sqlx 0.9" },
 ]
 
 [licenses]

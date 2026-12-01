@@ -3,13 +3,14 @@
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div>
+  <div class="page-title">
+    <p class="eyebrow">Access</p>
     <h1>API keys</h1>
-    <p class="meta">Keys for the OpenAI-compatible endpoint. A key is shown once, when you create it; revoking one stops it at once.</p>
+    <p class="lede">Keys for the OpenAI-compatible endpoint. A key is shown once, when you create it; revoking one stops it at once.</p>
   </div>
 </header>
-<section class="panel">
-  <h2>New key</h2>
+<section class="panel accent-panel">
+  <header class="section-head"><h2>New key</h2></header>
   <div id="key-box">
     <form method="post" action="/keys" hx-post="/keys" hx-target="#key-box" class="form">
       <div class="field-row">
@@ -30,14 +31,14 @@
   </div>
 </section>
 {% if !mine.is_empty() %}
-<section class="panel">
-  <h2>Your keys</h2>
+<section class="panel flush">
+  <header class="panel-header"><div class="panel-title"><h2>Your keys</h2></div><span class="count">{{ mine.len() }}</span></header>
   {% let rows = mine %}{% let show_owner = false %}{% include "key_rows.html" %}
 </section>
 {% endif %}
 {% if !others.is_empty() %}
-<section class="panel">
-  <h2>Everyone else's keys</h2>
+<section class="panel flush">
+  <header class="panel-header"><div class="panel-title"><h2>Everyone else's keys</h2></div><span class="count">{{ others.len() }}</span></header>
   {% let rows = others %}{% let show_owner = true %}{% include "key_rows.html" %}
 </section>
 {% endif %}

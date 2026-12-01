@@ -237,6 +237,6 @@ async fn errors_endpoints_and_import() {
     let page = admin.get(&format!("/connections/{}/import", s.conn)).await.body;
     assert!(page.contains("claude/claude-a") && page.contains("claude/claude-c"), "{page}");
     let list = admin.get("/connections").await.body;
-    assert!(list.contains("badge\">Anthropic") && list.contains("name=\"cache\""), "{list}");
+    assert!(list.contains("badge accent\">Anthropic<") && list.contains("name=\"cache\""), "{list}");
     s.db.drop().await;
 }

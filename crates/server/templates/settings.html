@@ -2,11 +2,16 @@
 {% block title %}Settings · Converge{% endblock %}
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
-<header class="page-header"><div><h1>Settings</h1></div></header>
+<header class="page-header">
+  <div class="page-title">
+    <p class="eyebrow">Account</p>
+    <h1>Settings</h1>
+  </div>
+</header>
 {% if let Some(n) = notice %}<p class="notice ok">{{ n }}</p>{% endif %}
 <div class="panels">
 <section class="panel">
-  <h2>Profile</h2>
+  <header class="section-head"><h2>Profile</h2></header>
   <form method="post" action="/settings/profile" class="form">
     <label class="field">Email <input type="email" value="{{ email }}" disabled></label>
     <label class="field">Name <input type="text" name="name" value="{{ name }}" maxlength="60"></label>
@@ -19,7 +24,7 @@
   </form>
 </section>
 <section class="panel">
-  <h2>Password</h2>
+  <header class="section-head"><h2>Password</h2></header>
   <form method="post" action="/settings/password" class="form">
     <label class="field">Current password <input type="password" name="current" autocomplete="current-password" required></label>
     <label class="field">New password <input type="password" name="password" minlength="10" autocomplete="new-password" required></label>
@@ -28,12 +33,12 @@
   </form>
 </section>
 <section class="panel">
-  <h2>Layout</h2>
+  <header class="section-head"><h2>Layout</h2></header>
   <form method="post" action="/settings/layout" class="form">
     <fieldset>
       <legend>Page width</legend>
       <label class="checkbox"><input type="radio" name="width" value="full"{% if !comfortable %} checked{% endif %}> Full window <span class="hint">tables and lists use all the room</span></label>
-      <label class="checkbox"><input type="radio" name="width" value="comfortable"{% if comfortable %} checked{% endif %}> Comfortable <span class="hint">centred, about as wide as a laptop screen</span></label>
+      <label class="checkbox"><input type="radio" name="width" value="comfortable"{% if comfortable %} checked{% endif %}> Comfortable <span class="hint">centered, about as wide as a laptop screen</span></label>
     </fieldset>
     <p class="hint">The Playground always uses the full window for its columns.</p>
     <button type="submit">Save</button>

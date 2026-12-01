@@ -2,14 +2,18 @@
   {% for k in rows %}
   <li{% if k.revoked || k.expired %} class="off"{% endif %}>
     <div class="row-main">
-      <span class="row-title">{{ k.name }} <code>{{ k.prefix }}…</code>{% if k.revoked %} <span class="badge">revoked</span>{% endif %}{% if k.expired %} <span class="badge warn">expired</span>{% endif %}</span>
+      <span class="row-title"><span class="status{% if !k.revoked && !k.expired %} on{% endif %}" aria-hidden="true"></span>{{ k.name }} <code>{{ k.prefix }}…</code>{% if k.revoked %} <span class="badge">revoked</span>{% endif %}{% if k.expired %} <span class="badge warn">expired</span>{% endif %}</span>
       <span class="meta">{% if show_owner %}{{ k.owner }} · {% endif %}Reaches {% if let Some(s) = k.scope %}<span class="hint">only</span> {{ s }}{% else %}<span class="hint">everything</span>{% endif %}</span>
-      <span class="hint">Created <time>{{ k.created }}</time> · expires <time>{{ k.expires }}</time> · last used <time>{{ k.last_used }}</time></span>
+      <dl class="facts">
+        <div><dt>Created</dt><dd><time>{{ k.created }}</time></dd></div>
+        <div><dt>Expires</dt><dd><time>{{ k.expires }}</time></dd></div>
+        <div><dt>Last used</dt><dd><time>{{ k.last_used }}</time></dd></div>
+      </dl>
     </div>
     {% if !k.revoked %}
     <div class="row-actions">
       {% if !k.expired %}<a class="button compact" href="/keys/{{ k.id }}">Edit</a>{% endif %}
-      <form method="post" action="/keys/{{ k.id }}/revoke" data-confirm="Revoke {{ k.name }}? Clients using it stop working at once."><button type="submit" class="danger compact">Revoke</button></form>
+      <form method="post" action="/keys/{{ k.id }}/revoke" data-confirm="Revoke {{ k.name }}? Clients using it stop working at once."><button type="submit" class="danger compact quiet">Revoke</button></form>
     </div>
     {% endif %}
   </li>

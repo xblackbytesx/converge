@@ -13,7 +13,9 @@ use std::time::Duration;
 use anyhow::Result;
 use arc_swap::ArcSwap;
 use axum::http::{HeaderName, HeaderValue};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+
+use crate::clock::{self, Ts};
 use converge_core::persona::{Params, PromptMode};
 use serde_json::Value;
 use sqlx::PgPool;
@@ -58,7 +60,7 @@ pub struct KeyEntry {
     pub prefix: String,
     /// For the request log line.
     pub owner: String,
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<Timestamp>,
     /// A scoped key: only these, and only while the owner has the grant.
     pub scope: Option<Arc<Scope>>,
 }
@@ -217,7 +219,7 @@ struct KeyRow {
     principal_id: Uuid,
     key_sha256: Vec<u8>,
     prefix: String,
-    expires_at: Option<DateTime<Utc>>,
+    expires_at: Option<Ts>,
     email: String,
     scoped: bool,
 }
@@ -241,7 +243,7 @@ struct ModelRow {
     id: Uuid,
     public_id: String,
     upstream_name: String,
-    created_at: DateTime<Utc>,
+    created_at: Ts,
     connection_id: Uuid,
     params: Value,
     reasoning_items: bool,
@@ -255,7 +257,7 @@ struct PersonaRow {
     public_id: String,
     title: String,
     description: String,
-    created_at: DateTime<Utc>,
+    created_at: Ts,
     model_id: Uuid,
     system_prompt: String,
     prompt_mode: String,
@@ -301,7 +303,7 @@ async fn build(pool: &PgPool, secrets: &Secrets, generation: u64) -> Result<Snap
                 principal: k.principal_id,
                 prefix: k.prefix,
                 owner: k.email,
-                expires_at: k.expires_at,
+                expires_at: k.expires_at.map(Ts::to_jiff),
                 scope,
             },
         );
@@ -333,7 +335,7 @@ async fn build(pool: &PgPool, secrets: &Secrets, generation: u64) -> Result<Snap
             id: m.id,
             public_id: m.public_id.clone(),
             upstream_name: m.upstream_name,
-            created: m.created_at.timestamp(),
+            created: m.created_at.to_jiff().as_second(),
             connection,
             params: Params::from_json(&m.params),
             reasoning_items: m.reasoning_items,
@@ -360,7 +362,7 @@ async fn build(pool: &PgPool, secrets: &Secrets, generation: u64) -> Result<Snap
                 public_id: p.public_id,
                 title: p.title,
                 description: p.description,
-                created: p.created_at.timestamp(),
+                created: p.created_at.to_jiff().as_second(),
                 model,
                 prompt: p.system_prompt,
                 mode: PromptMode::parse(&p.prompt_mode),
@@ -405,7 +407,7 @@ async fn build(pool: &PgPool, secrets: &Secrets, generation: u64) -> Result<Snap
                 rpm: positive(l.rpm),
                 tokens_per_day: l.tokens_per_day.filter(|n| *n > 0),
                 parallel_per_key: positive(l.parallel_per_key),
-                tz: l.tz.parse().unwrap_or(chrono_tz::UTC),
+                tz: clock::zone_or_utc(&l.tz),
             },
         );
     }

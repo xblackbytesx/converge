@@ -5,7 +5,7 @@
 # Cross-compiles, never emulates: the builder runs on $BUILDPLATFORM and only
 # targets $TARGETARCH (same approach as slopstream-server, kagami-web and quantifyme-v2).
 
-FROM --platform=$BUILDPLATFORM rust:1.92-bookworm AS builder
+FROM --platform=$BUILDPLATFORM rust:1.100.1-bookworm AS builder
 ARG TARGETARCH
 WORKDIR /app
 

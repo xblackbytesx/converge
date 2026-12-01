@@ -1,11 +1,11 @@
 //! Admin: people and invites.
 
+use crate::clock::Ts;
 use askama::Template;
 use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
-use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -24,8 +24,8 @@ struct UserDb {
     email: String,
     display_name: String,
     role: String,
-    created_at: DateTime<Utc>,
-    disabled_at: Option<DateTime<Utc>>,
+    created_at: Ts,
+    disabled_at: Option<Ts>,
 }
 
 struct UserRow {
@@ -36,6 +36,12 @@ struct UserRow {
     created: String,
     disabled: bool,
     me: bool,
+}
+
+impl UserRow {
+    fn initial(&self) -> String {
+        super::initial(&self.name)
+    }
 }
 
 struct InviteRow {
@@ -66,18 +72,18 @@ pub async fn people(State(st): State<AppState>, AdminUser(me): AdminUser) -> Pag
             email: r.email,
             name: r.display_name,
             admin: r.role == "admin",
-            created: local_day(r.created_at, me.tz),
+            created: local_day(r.created_at.to_jiff(), &me.tz),
             disabled: r.disabled_at.is_some(),
         })
         .collect();
-    let inv: Vec<(Uuid, String, String, DateTime<Utc>)> = sqlx::query_as(
+    let inv: Vec<(Uuid, String, String, Ts)> = sqlx::query_as(
         "SELECT id, role, note, expires_at FROM invites WHERE used_at IS NULL AND expires_at > now() ORDER BY created_at DESC",
     )
     .fetch_all(&st.pool)
     .await?;
     let invites = inv
         .into_iter()
-        .map(|(id, role, note, expires)| InviteRow { id, role, note, expires: local_day(expires, me.tz) })
+        .map(|(id, role, note, expires)| InviteRow { id, role, note, expires: local_day(expires.to_jiff(), &me.tz) })
         .collect();
     html(PeoplePage { nav: Nav::new(&me, "admin"), users, invites })
 }
@@ -106,7 +112,7 @@ pub async fn create_invite(
     let (token, expires) = users::create_invite(&st.pool, me.id, role, &f.note).await.map_err(ApiError::Internal)?;
     html(InviteCreated {
         link: format!("{}/invite/{token}", st.public_base(&headers)),
-        expires: local_day(expires, me.tz),
+        expires: local_day(expires.to_jiff(), &me.tz),
         admin: role == Role::Admin,
     })
 }

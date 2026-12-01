@@ -3,9 +3,10 @@
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div>
+  <div class="page-title">
+    <p class="eyebrow"><a href="/keys">API keys</a></p>
     <h1>Edit key <code>{{ prefix }}…</code></h1>
-    <p class="meta">{% if !owner.is_empty() %}{{ owner }}'s key. {% endif %}The key itself stays the same, so the services using it keep working; the change applies from their next request.</p>
+    <p class="lede">{% if !owner.is_empty() %}{{ owner }}'s key. {% endif %}The key itself stays the same, so the services using it keep working; the change applies from their next request.</p>
   </div>
 </header>
 <form method="post" action="/keys/{{ id }}" class="panel form">

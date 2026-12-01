@@ -2,6 +2,7 @@
 //! integration tests drive the real app.
 
 pub mod auth;
+pub mod clock;
 pub mod config;
 pub mod connections;
 pub mod crypto;

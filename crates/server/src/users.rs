@@ -1,8 +1,8 @@
 //! Accounts and invites. Every user is also a principal (same id), which is
 //! what keys and grants will point at.
 
+use crate::clock::{self, Ts};
 use anyhow::{Context, Result, bail};
-use chrono::{DateTime, Duration, Utc};
 use converge_core::secrets::INVITE_PREFIX;
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
@@ -71,9 +71,9 @@ pub async fn set_password(pool: &PgPool, email: &str, password: &str) -> Result<
 }
 
 /// Creates a one-time invite; returns the plaintext token for the link.
-pub async fn create_invite(pool: &PgPool, by: Uuid, role: Role, note: &str) -> Result<(String, DateTime<Utc>)> {
+pub async fn create_invite(pool: &PgPool, by: Uuid, role: Role, note: &str) -> Result<(String, Ts)> {
     let token = auth::new_secret(INVITE_PREFIX);
-    let expires = Utc::now() + Duration::days(INVITE_DAYS);
+    let expires = clock::ts(clock::days_from_now(INVITE_DAYS));
     sqlx::query(
         "INSERT INTO invites (id, token_sha256, role, note, created_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6)",
     )

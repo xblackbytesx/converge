@@ -1,18 +1,28 @@
-<header class="site-header" data-width="{{ nav.width }}">
-  <div class="site-header-inner">
-    <a class="brand" href="/">Converge</a>
-    <nav class="sections" aria-label="Sections">
-      <a href="/connections" aria-current="{{ nav.on("connections") }}">{% if nav.admin %}Connections{% else %}Models{% endif %}</a>
-      <a href="/personas" aria-current="{{ nav.on("personas") }}">Personas</a>
-      <a href="/playground" hx-boost="false" aria-current="{{ nav.on("playground") }}">Playground</a>
-      <hr>
-      <a href="/keys" aria-current="{{ nav.on("keys") }}">Keys</a>
-      <a href="/usage" aria-current="{{ nav.on("usage") }}">Usage</a>
-      {% if nav.admin %}<a href="/admin/people" aria-current="{{ nav.on("admin") }}">People</a>{% endif %}
-    </nav>
-    <div class="account">
-      <a href="/settings" aria-current="{{ nav.on("settings") }}">{{ nav.label }}</a>
-      <form method="post" action="/logout"><button type="submit" class="quiet compact">Log out</button></form>
-    </div>
-  </div>
+{# The app shell. One nav for every width: a sidebar from 60rem up, a
+   popover sheet under a top bar below that (popover: no script). #}
+<header class="topbar">
+  <a class="brand" href="/">{% include "logo.html" %}<span>Converge</span></a>
+  <button type="button" class="icon-button" popovertarget="sidebar" aria-label="Menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
+<nav id="sidebar" class="sidebar" popover aria-label="Sections" data-width="{{ nav.width }}">
+  <div class="sidebar-head">
+    <a class="brand" href="/">{% include "logo.html" %}<span>Converge</span></a>
+    <button type="button" class="icon-button close" popovertarget="sidebar" popovertargetaction="hide" aria-label="Close menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="nav-group">
+    <p class="nav-heading">Gateway</p>
+    <a href="/connections" aria-current="{{ nav.on("connections") }}">{% if nav.admin %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5.5" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.5 12h3.5l3.8-5.2M12 12l3.8 5.2"/></svg>Connections{% else %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Models{% endif %}</a>
+    <a href="/personas" aria-current="{{ nav.on("personas") }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.75"/><path d="M4.5 20.5c.6-3.8 3.7-5.75 7.5-5.75s6.9 1.95 7.5 5.75"/></svg>Personas</a>
+    <a href="/playground" hx-boost="false" aria-current="{{ nav.on("playground") }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10.5H10l-6 4.5z"/><path d="M8.5 10.75h7"/></svg>Playground</a>
+  </div>
+  <div class="nav-group">
+    <p class="nav-heading">Access</p>
+    <a href="/keys" aria-current="{{ nav.on("keys") }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l2.5 2.5M14 9l1.75 1.75"/></svg>Keys</a>
+    <a href="/usage" aria-current="{{ nav.on("usage") }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M11 20V5M17 20v-5M3 20.5h18"/></svg>Usage</a>
+    {% if nav.admin %}<a href="/admin/people" aria-current="{{ nav.on("admin") }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.25"/><path d="M3 20c.5-3.4 2.9-5.25 6-5.25S14.5 16.6 15 20"/><path d="M15.5 5.4a3.25 3.25 0 010 6.2M17.5 14.9c1.9.6 3.1 2.3 3.5 5.1"/></svg>People</a>{% endif %}
+  </div>
+  <div class="account">
+    <a class="account-link" href="/settings" aria-current="{{ nav.on("settings") }}"><span class="avatar" aria-hidden="true">{{ nav.initial() }}</span><span class="account-name">{{ nav.label }}<span class="account-role">{% if nav.admin %}Admin{% else %}User{% endif %} · Settings</span></span></a>
+    <form method="post" action="/logout"><button type="submit" class="icon-button" aria-label="Log out" title="Log out"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h9.5"/></svg></button></form>
+  </div>
+</nav>

@@ -4,6 +4,7 @@
 //! keys), `HttpOnly`, `SameSite=Strict`, `Secure` unless configured off.
 //! Cross-site writes are additionally refused by the Origin check in `web`.
 
+use crate::clock;
 use argon2::Argon2;
 use argon2::password_hash::rand_core::OsRng;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
@@ -11,7 +12,6 @@ use axum::extract::FromRequestParts;
 use axum::http::header::COOKIE;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
-use chrono::{Duration, Utc};
 use converge_core::secrets::SESSION_PREFIX;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -59,7 +59,7 @@ pub async fn create(pool: &PgPool, user: Uuid, secure: bool) -> Result<String, s
     sqlx::query("INSERT INTO web_sessions (token_sha256, user_id, expires_at) VALUES ($1, $2, $3)")
         .bind(secret_hash(&token))
         .bind(user)
-        .bind(Utc::now() + Duration::days(SESSION_DAYS))
+        .bind(clock::ts(clock::days_from_now(SESSION_DAYS)))
         .execute(pool)
         .await?;
     // Opportunistic cleanup keeps the table small without a scheduler.
@@ -99,7 +99,7 @@ pub struct WebUser {
     pub email: String,
     pub name: String,
     pub role: Role,
-    pub tz: chrono_tz::Tz,
+    pub tz: clock::Tz,
     /// The website's page width: `full` or `comfortable`.
     pub page_width: &'static str,
     pub token: String,
@@ -152,7 +152,7 @@ impl FromRequestParts<AppState> for WebUser {
             email,
             name,
             role: Role::parse(&role),
-            tz: tz.parse().unwrap_or(chrono_tz::UTC),
+            tz: clock::zone_or_utc(&tz),
             page_width: if width == "comfortable" { "comfortable" } else { "full" },
             token,
         })

@@ -3,11 +3,12 @@
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div>
+  <div class="page-title">
+    <p class="eyebrow"><a href="/personas">Personas</a></p>
     <h1>{{ title }}</h1>
-    {% if !description.is_empty() %}<p class="meta">{{ description }}</p>{% endif %}
+    {% if !description.is_empty() %}<p class="lede">{{ description }}</p>{% endif %}
   </div>
-  <div class="page-actions"><a class="button" href="/personas">All personas</a></div>
+  <div class="page-actions"><a class="button primary" hx-boost="false" href="/playground?pick={{ public_id }}">Open in Playground</a></div>
 </header>
 <div class="with-aside">
 <div class="main-column">
@@ -20,13 +21,12 @@
   {% endif %}
 </section>
 </div>
-<div class="side-column">
-<section class="panel">
+<aside class="side-column">
+<section class="panel accent-panel">
   <h2>Use it</h2>
   <p>Pick it in your client's model list, or send it as <code>model</code>:</p>
   <div class="copy-line"><code id="persona-id">{{ public_id }}</code><button type="button" class="compact" data-copy="#persona-id">Copy</button></div>
-  <a class="button" hx-boost="false" href="/playground?pick={{ public_id }}">Open in Playground</a>
 </section>
-</div>
+</aside>
 </div>
 {% endblock %}

@@ -162,7 +162,7 @@ async fn requests_reach_the_upstream_rewritten_and_nothing_else_travels() {
     assert_eq!(rows, vec![("local/json".into(), 200, 11, 7, true, false)]);
     let cached: i64 = sqlx::query_scalar("SELECT cached_tokens FROM usage").fetch_one(&s.db.pool).await.unwrap();
     assert_eq!(cached, 2);
-    let used: Option<chrono::DateTime<chrono::Utc>> =
+    let used: Option<jiff_sqlx::Timestamp> =
         sqlx::query_scalar("SELECT last_used_at FROM api_keys").fetch_one(&s.db.pool).await.unwrap();
     assert!(used.is_some(), "last_used_at follows the usage writer");
 

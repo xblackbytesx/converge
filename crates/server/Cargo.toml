@@ -26,12 +26,14 @@ axum = "0.8.9"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["compression-gzip", "trace"] }
-# Pinned to 0.8.x: sqlx 0.9 needs rustc >= 1.94. Runtime queries only (no
-# compile-time macros), so builds never need a live database.
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
+# Runtime queries only (no compile-time macros), so builds never need a live
+# database. Timestamps are jiff through jiff-sqlx (sqlx has no jiff feature).
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "json", "migrate", "macros"] }
 uuid = { version = "1", features = ["v4", "serde"] }
-chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
-chrono-tz = "0.10"
+# The time zone database is compiled in: the image has no /usr/share/zoneinfo
+# guarantee, and zone names must not depend on the host.
+jiff = { version = "1", features = ["serde", "tzdb-bundle-always"] }
+jiff-sqlx = { version = "1", features = ["postgres"] }
 getrandom = "0.3"
 argon2 = { version = "0.5", features = ["std"] }
 askama = "0.16"

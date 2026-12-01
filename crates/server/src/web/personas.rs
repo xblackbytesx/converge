@@ -59,6 +59,12 @@ struct Card {
     enabled: bool,
 }
 
+impl Card {
+    fn initial(&self) -> String {
+        super::initial(&self.title)
+    }
+}
+
 #[derive(Template)]
 #[template(path = "personas.html")]
 struct ListPage {
@@ -148,7 +154,7 @@ struct HistoryView {
     before: Option<String>,
 }
 
-fn history_view(h: store::HistoryRow, tz: chrono_tz::Tz) -> HistoryView {
+fn history_view(h: store::HistoryRow, tz: &crate::clock::Tz) -> HistoryView {
     let name = |n: Option<String>| n.unwrap_or_else(|| "(removed)".into());
     let (text, undo, before) = match h.what.as_str() {
         "created" => (format!("Created on {}", name(h.to_model_name)), None, None),
@@ -173,7 +179,7 @@ fn history_view(h: store::HistoryRow, tz: chrono_tz::Tz) -> HistoryView {
     };
     HistoryView {
         id: h.id,
-        at: h.at.with_timezone(&tz).format("%Y-%m-%d %H:%M").to_string(),
+        at: crate::clock::format(h.at.to_jiff(), tz, "%Y-%m-%d %H:%M"),
         by: h.by_name,
         text,
         undo,
@@ -248,7 +254,7 @@ pub async fn show(State(st): State<AppState>, user: WebUser, Path(id): Path<Uuid
             description: p.description,
         });
     }
-    let history = store::history(&st.pool, id).await?.into_iter().map(|h| history_view(h, user.tz)).collect();
+    let history = store::history(&st.pool, id).await?.into_iter().map(|h| history_view(h, &user.tz)).collect();
     html(FormPage {
         nav: Nav::new(&user, "personas"),
         id: Some(p.id),

@@ -8,7 +8,9 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+
+use crate::clock::{self, Ts};
 use uuid::Uuid;
 
 use super::session::{AdminUser, WebUser};
@@ -98,18 +100,18 @@ struct KeysPage {
     personas: Vec<Pick>,
 }
 
-pub(super) fn when(t: Option<DateTime<Utc>>, tz: chrono_tz::Tz, none: &str) -> String {
-    t.map(|t| t.with_timezone(&tz).format("%Y-%m-%d %H:%M").to_string()).unwrap_or_else(|| none.to_string())
+pub(super) fn when(t: Option<Ts>, tz: &clock::Tz, none: &str) -> String {
+    t.map(|t| clock::format(t.to_jiff(), tz, "%Y-%m-%d %H:%M")).unwrap_or_else(|| none.to_string())
 }
 
-fn view(k: keys::KeyRow, tz: chrono_tz::Tz) -> KeyView {
+fn view(k: keys::KeyRow, tz: &clock::Tz) -> KeyView {
     KeyView {
         id: k.id,
         name: k.name,
         prefix: k.prefix,
         owner: k.owner,
-        created: super::local_day(k.created_at, tz),
-        expired: k.expires_at.is_some_and(|t| t <= Utc::now()),
+        created: super::local_day(k.created_at.to_jiff(), tz),
+        expired: k.expires_at.is_some_and(|t| t.to_jiff() <= Timestamp::now()),
         expires: when(k.expires_at, tz, "never"),
         last_used: when(k.last_used_at, tz, "never"),
         revoked: k.revoked_at.is_some(),
@@ -121,7 +123,7 @@ pub async fn page(State(st): State<AppState>, user: WebUser) -> Page {
     let all = keys::list(&st.pool, if user.is_admin() { None } else { Some(user.id) }).await?;
     let (mut mine, mut others) = (vec![], vec![]);
     for k in all {
-        if k.owner == user.email { mine.push(view(k, user.tz)) } else { others.push(view(k, user.tz)) }
+        if k.owner == user.email { mine.push(view(k, &user.tz)) } else { others.push(view(k, &user.tz)) }
     }
     let (models, personas) = picks(&st, user.id, None);
     html(KeysPage { nav: Nav::new(&user, "keys"), mine, others, expiry: keys::EXPIRY_DAYS, models, personas })
@@ -175,7 +177,7 @@ pub async fn edit_page(State(st): State<AppState>, user: WebUser, Path(id): Path
         name: k.name,
         prefix: k.prefix,
         owner: if k.principal == user.id { String::new() } else { k.owner },
-        expires: when(k.expires_at, user.tz, "never"),
+        expires: when(k.expires_at, &user.tz, "never"),
         expiry: keys::EXPIRY_DAYS,
         some: k.scope.is_some(),
         models,

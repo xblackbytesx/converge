@@ -8,7 +8,7 @@ that every client can pick like a model.
 [![CI](https://github.com/xblackbytesx/converge/actions/workflows/ci.yml/badge.svg)](https://github.com/xblackbytesx/converge/actions/workflows/ci.yml)
 [![Release](https://github.com/xblackbytesx/converge/actions/workflows/release.yml/badge.svg)](https://github.com/xblackbytesx/converge/actions/workflows/release.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Rust 1.92](https://img.shields.io/badge/Rust-1.92-B7410E?logo=rust&logoColor=white)](rust-toolchain.toml)
+[![Rust 1.100](https://img.shields.io/badge/Rust-1.100-B7410E?logo=rust&logoColor=white)](rust-toolchain.toml)
 
 ## What it does
 

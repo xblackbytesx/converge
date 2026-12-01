@@ -21,6 +21,7 @@ use converge_server::connections::{ConnInput, Kind, Responses};
 use converge_server::personas::{By, PersonaInput};
 use converge_server::{AppState, MIGRATOR, connections, keys, personas, router, users};
 use serde_json::json;
+use sqlx::AssertSqlSafe;
 use sqlx::postgres::PgPoolOptions;
 
 #[tokio::test]
@@ -32,8 +33,8 @@ async fn seed_demo() {
     };
     let (base, name) = url.rsplit_once('/').unwrap();
     let admin = PgPoolOptions::new().max_connections(1).connect(&format!("{base}/postgres")).await.unwrap();
-    sqlx::query(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)")).execute(&admin).await.unwrap();
-    sqlx::query(&format!("CREATE DATABASE {name}")).execute(&admin).await.unwrap();
+    sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))).execute(&admin).await.unwrap();
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}"))).execute(&admin).await.unwrap();
     let pool = PgPoolOptions::new().max_connections(4).connect(&url).await.unwrap();
     MIGRATOR.run(&pool).await.unwrap();
     let st = AppState { cookie_secure: false, ..AppState::new(pool.clone(), &SECRET) };

@@ -230,8 +230,9 @@ async fn keys_are_edited_in_place() {
     assert_eq!((ids(&models), status), (vec!["local/json".to_string()], StatusCode::OK));
     let k = get(&s.db.pool, id, Some(s.kim)).await.unwrap().unwrap();
     assert_eq!(k.name, "swapped");
-    let left = k.expires_at.unwrap() - chrono::Utc::now();
-    assert!(left > chrono::Duration::days(6) && left <= chrono::Duration::days(7), "set again from today");
+    let left = jiff::Timestamp::now().duration_until(k.expires_at.unwrap().to_jiff());
+    let days = |n: i64| jiff::SignedDuration::from_hours(24 * n);
+    assert!(left > days(6) && left <= days(7), "set again from today");
     assert!(update(&s.db.pool, id, Some(s.kim), "all again", None, Expiry::Keep).await.unwrap());
     s.db.reload().await;
     let k = get(&s.db.pool, id, None).await.unwrap().unwrap();

@@ -1,9 +1,10 @@
 //! API keys and grants. Both belong to principals (a user now, a team
 //! later); the request path reads them from the snapshot, never from here.
 
+use crate::clock::{self, Ts};
 use anyhow::{Result, bail};
-use chrono::{DateTime, Duration, Utc};
 use converge_core::secrets::{KEY_PREFIX, display_prefix};
+use sqlx::AssertSqlSafe;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -29,11 +30,11 @@ fn check_name(name: &str) -> Result<&str> {
 }
 
 /// One of the offered expiry choices, counted from now. 0 means never.
-fn expires_in(days: i64) -> Result<Option<DateTime<Utc>>> {
+fn expires_in(days: i64) -> Result<Option<Ts>> {
     if !EXPIRY_DAYS.contains(&days) {
         bail!("pick one of the offered expiry choices");
     }
-    Ok((days > 0).then(|| Utc::now() + Duration::days(days)))
+    Ok((days > 0).then(|| clock::ts(clock::days_from_now(days))))
 }
 
 /// Replaces a key's scope rows. Only ids that exist are kept, and a scope
@@ -110,7 +111,7 @@ pub struct KeyEdit {
     pub owner: String,
     pub name: String,
     pub prefix: String,
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<Ts>,
     /// None: everything its owner may use.
     pub scope: Option<KeyScope>,
 }
@@ -129,13 +130,13 @@ pub async fn get(pool: &PgPool, id: Uuid, owner: Option<Uuid>) -> Result<Option<
         email: String,
         name: String,
         prefix: String,
-        expires_at: Option<DateTime<Utc>>,
+        expires_at: Option<Ts>,
         scoped: bool,
     }
-    let row: Option<Row> = sqlx::query_as(&format!(
+    let row: Option<Row> = sqlx::query_as(AssertSqlSafe(format!(
         "SELECT k.principal_id, u.email, k.name, k.prefix, k.expires_at, k.scoped
            FROM api_keys k JOIN users u ON u.id = k.principal_id WHERE {LIVE}"
-    ))
+    )))
     .bind(id)
     .bind(owner)
     .fetch_optional(pool)
@@ -181,11 +182,11 @@ pub async fn update(
         Expiry::Days(d) => Some(expires_in(d)?),
     };
     let mut tx = pool.begin().await?;
-    let r = sqlx::query(&format!(
+    let r = sqlx::query(AssertSqlSafe(format!(
         "UPDATE api_keys k SET name = $3, scoped = $4,
                 expires_at = CASE WHEN $5 THEN $6 ELSE k.expires_at END
           WHERE {LIVE}"
-    ))
+    )))
     .bind(id)
     .bind(owner)
     .bind(name)
@@ -220,10 +221,10 @@ pub struct KeyRow {
     pub name: String,
     pub prefix: String,
     pub owner: String,
-    pub created_at: DateTime<Utc>,
-    pub expires_at: Option<DateTime<Utc>>,
-    pub revoked_at: Option<DateTime<Utc>>,
-    pub last_used_at: Option<DateTime<Utc>>,
+    pub created_at: Ts,
+    pub expires_at: Option<Ts>,
+    pub revoked_at: Option<Ts>,
+    pub last_used_at: Option<Ts>,
     pub scoped: bool,
     /// A scoped key's models and personas by public id; None when all of
     /// them are gone.

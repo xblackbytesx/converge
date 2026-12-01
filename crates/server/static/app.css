@@ -1,92 +1,129 @@
-/* Converge website. One stylesheet, mobile first, no inline styles (the CSP
-   forbids them). Four layers, lowest first: a reset, the design tokens,
-   element defaults, then the components. Classes name what a thing is
-   (panel, rows, stat), never how it looks. The reset, tokens and base layers
-   are the same as WordWarZ's; components are Converge's own.
+/* Converge console. One stylesheet, mobile first, no inline styles (the CSP
+   forbids them) and nothing external (system fonts, no images).
 
-   Units: rem for type, space and tap sizes, so browser zoom and the phone's
-   text size scale everything together; em where a size should follow its
-   own text (badges, icons); px only for hairlines. Fluid steps keep a rem
-   term, so they still grow with zoom. Logical properties throughout. */
+   Layers, lowest first: reset, tokens, base (element defaults), shell (the
+   app frame: top bar, sidebar, page), components (what pages are built
+   from), playground (the one page with its own vocabulary). Classes name
+   what a thing is (panel, model, stat, badge), never how it looks; there
+   are no utility classes. Themes only redefine the role tokens, through
+   light-dark(), so one rule serves both.
 
-@layer reset, tokens, base, components;
+   Color: neutral cool surfaces, one violet accent for brand, focus and
+   selection, and status hues (good, caution, danger) used only for state.
 
-/* ---- Reset ------------------------------------------------------------- */
+   Units: rem for type, space and tap sizes (browser zoom and the phone's
+   text size scale everything together), em where a size follows its own
+   text, px only for hairlines. Logical properties throughout. Intrinsic
+   layout first (wrap, auto-fit); container queries where a component must
+   switch shape, the one media query is the shell's sidebar. */
+
+@layer reset, tokens, base, shell, components, playground;
+
+/* ---- Reset --------------------------------------------------------------- */
 
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }
   * { margin: 0; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   img, svg { display: block; max-inline-size: 100%; }
-  input, button, select, textarea { font: inherit; color: inherit; }
-  p, h1, h2, h3, li { overflow-wrap: break-word; }
+  input, button, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+  p, h1, h2, h3, li, dd { overflow-wrap: break-word; }
   [hidden] { display: none !important; }
 }
 
-/* ---- Tokens ------------------------------------------------------------ */
+/* ---- Tokens -------------------------------------------------------------- */
 
 @layer tokens {
   :root {
     color-scheme: light dark;
 
-    /* Colour roles. light-dark() keeps both themes in one place. */
-    --canvas: light-dark(#f6f4ef, #131317);
-    --surface: light-dark(#ffffff, #1c1c22);
-    --surface-sunken: light-dark(#efece5, #24242c);
-    --text: light-dark(#1f1d1a, #ecebe7);
-    --text-quiet: light-dark(#625d55, #a3a09a);
-    --line: light-dark(#e2ded5, #33333c);
-    --accent: light-dark(#0f766e, #5fd0c4);
-    --on-accent: light-dark(#ffffff, #0e1513);
-    --good: light-dark(#1d7a4a, #6fd8a3);
-    --caution: light-dark(#8a5a00, #f2c063);
-    --danger: light-dark(#b3261e, #ff8a80);
-    /* Tints for backgrounds, derived rather than picked. */
-    --accent-tint: color-mix(in oklab, var(--accent) 14%, var(--surface));
-    --good-tint: color-mix(in oklab, var(--good) 14%, var(--surface));
-    --caution-tint: color-mix(in oklab, var(--caution) 16%, var(--surface));
-    --danger-tint: color-mix(in oklab, var(--danger) 12%, var(--surface));
+    /* Brand: a violet that holds up in both themes. */
+    --accent: light-dark(oklch(0.53 0.2 284), oklch(0.74 0.15 284));
+    --accent-strong: light-dark(oklch(0.45 0.21 284), oklch(0.82 0.12 284));
+    --on-accent: light-dark(oklch(0.99 0.005 284), oklch(0.17 0.03 284));
+    --accent-2: light-dark(oklch(0.6 0.13 195), oklch(0.78 0.11 195));
 
-    /* Type: system fonts, a rem scale; headings breathe a little on big screens. */
-    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
-    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
-    --step--1: 0.875rem;
-    --step-0: 1rem;
-    --step-1: 1.125rem;
-    --step-2: clamp(1.25rem, 1.1rem + 0.5vi, 1.5rem);
-    --step-3: clamp(1.6rem, 1.3rem + 1.2vi, 2.1rem);
+    /* Surfaces, from the window back to front. */
+    --canvas: light-dark(oklch(0.975 0.004 280), oklch(0.155 0.008 280));
+    --surface: light-dark(oklch(1 0 0), oklch(0.198 0.01 280));
+    --surface-raised: light-dark(oklch(1 0 0), oklch(0.235 0.012 280));
+    --surface-sunken: light-dark(oklch(0.955 0.005 280), oklch(0.175 0.009 280));
+    --sidebar: light-dark(oklch(0.955 0.008 280), oklch(0.13 0.008 280));
+    --field: light-dark(oklch(1 0 0), oklch(0.17 0.009 280));
+
+    /* Text and lines. */
+    --text: light-dark(oklch(0.22 0.015 280), oklch(0.95 0.005 280));
+    --text-quiet: light-dark(oklch(0.47 0.015 280), oklch(0.72 0.012 280));
+    --text-faint: light-dark(oklch(0.6 0.012 280), oklch(0.58 0.012 280));
+    --line: light-dark(oklch(0.91 0.006 280), oklch(0.29 0.012 280));
+    --line-strong: light-dark(oklch(0.83 0.01 280), oklch(0.38 0.014 280));
+
+    /* State. */
+    --good: light-dark(oklch(0.52 0.13 155), oklch(0.78 0.14 155));
+    --caution: light-dark(oklch(0.55 0.12 70), oklch(0.83 0.13 80));
+    --danger: light-dark(oklch(0.53 0.19 25), oklch(0.73 0.16 25));
+
+    /* Tints, derived rather than picked. */
+    --accent-tint: color-mix(in oklab, var(--accent) 12%, var(--surface));
+    --accent-wash: color-mix(in oklab, var(--accent) 6%, var(--surface));
+    --good-tint: color-mix(in oklab, var(--good) 13%, var(--surface));
+    --caution-tint: color-mix(in oklab, var(--caution) 15%, var(--surface));
+    --danger-tint: color-mix(in oklab, var(--danger) 11%, var(--surface));
+    --hover: color-mix(in oklab, var(--text) 5%, transparent);
+
+    /* Type: system fonts, a compact scale for dense pages. */
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, monospace;
+    --step--2: 0.75rem;
+    --step--1: 0.84rem;
+    --step-0: 0.95rem;
+    --step-1: 1.06rem;
+    --step-2: clamp(1.15rem, 1.05rem + 0.4vi, 1.3rem);
+    --step-3: clamp(1.45rem, 1.2rem + 1vi, 1.9rem);
     --leading: 1.5;
 
-    /* Space: one scale, rem based. */
+    /* Space. */
     --space-3xs: 0.25rem;
     --space-2xs: 0.5rem;
     --space-xs: 0.75rem;
     --space-s: 1rem;
     --space-m: 1.5rem;
     --space-l: 2rem;
-    --gutter: clamp(1rem, 0.6rem + 1.6vi, 2rem);
+    --space-xl: 3rem;
+    --gutter: clamp(1rem, 0.5rem + 2vi, 2.5rem);
+    --panel-pad: clamp(1rem, 0.8rem + 0.8vi, 1.35rem);
 
-    /* Shape and sizes. */
-    --panel-pad: clamp(1rem, 0.7rem + 1vi, 1.5rem);
+    /* Shape, depth, motion. */
     --radius-s: 0.4rem;
-    --radius-m: 0.75rem;
+    --radius-m: 0.65rem;
+    --radius-l: 0.9rem;
+    --radius-round: 999px;
     --hairline: 1px solid var(--line);
-    --tap: 2.75rem;
-    --focus: 2px solid var(--accent);
-    /* Page width: full by default; "comfortable" (Settings) centres it. */
+    --shadow-1: 0 1px 2px oklch(0.2 0.02 280 / 0.06), 0 1px 1px oklch(0.2 0.02 280 / 0.04);
+    --shadow-2: 0 0.5rem 1.5rem -0.5rem oklch(0.2 0.03 280 / 0.18), 0 2px 4px oklch(0.2 0.02 280 / 0.05);
+    --shadow-3: 0 1.25rem 3rem -1rem oklch(0.1 0.03 280 / 0.45);
+    --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent) 35%, transparent);
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --quick: 140ms;
+    --moderate: 260ms;
+
+    /* Sizes. */
+    --tap: 2.5rem;
+    --tap-compact: 2.125rem;
+    --sidebar-width: 15.5rem;
+    --measure: 68ch;
+    /* Page width: full by default; "comfortable" (Settings) centers it. */
     --page: none;
-    --page-comfortable: 80rem;
-    --measure: 65ch;
+    --page-comfortable: 78rem;
   }
-  /* The setting travels on the header, the one element every signed-in
-     page shares; :has() lifts it to the root so header and page agree. */
-  :root:has(.site-header[data-width=comfortable]) { --page: var(--page-comfortable); }
-  /* The Playground's columns need the room whatever the setting (same
-     specificity as above, so it wins by coming later). */
+  /* The setting travels on the sidebar, the one element every signed-in
+     page shares; :has() lifts it to the root. */
+  :root:has(.sidebar[data-width=comfortable]) { --page: var(--page-comfortable); }
+  /* The Playground's columns need the room whatever the setting. */
   :root:has(main.page.wide) { --page: none; }
 }
 
-/* ---- Element defaults --------------------------------------------------- */
+/* ---- Element defaults ---------------------------------------------------- */
 
 @layer base {
   body {
@@ -94,33 +131,62 @@
     background: var(--canvas);
     color: var(--text);
     font: var(--step-0) / var(--leading) var(--font);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
   }
-  h1 { font-size: var(--step-3); line-height: 1.15; letter-spacing: -0.01em; }
-  h2 { font-size: var(--step-2); line-height: 1.25; }
-  h3 { font-size: var(--step-1); line-height: 1.3; }
+  h1 { font-size: var(--step-3); line-height: 1.15; font-weight: 700; letter-spacing: -0.022em; }
+  h2 { font-size: var(--step-1); line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+  h3 { font-size: var(--step-0); line-height: 1.35; font-weight: 650; }
   p { max-inline-size: var(--measure); }
-  a { color: var(--accent); text-underline-offset: 0.15em; }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
   a:not(:hover) { text-decoration: none; }
-  :focus-visible { outline: var(--focus); outline-offset: 2px; }
-  code { font: 0.9em var(--font-mono); overflow-wrap: anywhere; }
-  pre { font: var(--step--1) / 1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-  time { white-space: nowrap; }
-  ::selection { background: var(--accent-tint); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  strong { font-weight: 650; }
+  code {
+    padding: 0.08em 0.38em;
+    border-radius: 0.3rem;
+    background: var(--surface-sunken);
+    box-shadow: inset 0 0 0 1px var(--line);
+    font: 0.86em/1.4 var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+  pre { font: var(--step--1) / 1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { padding: 0; background: none; box-shadow: none; font-size: inherit; }
+  time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  ::selection { background: color-mix(in oklab, var(--accent) 28%, transparent); }
+  hr { border: 0; border-block-start: var(--hairline); }
 
-  /* Controls: one height, one border, tap-sized. */
-  input:where(:not([type=checkbox], [type=radio])), select, textarea {
+  /* Controls: one height, one border, a focus ring that glows. */
+  input:where(:not([type=checkbox], [type=radio], [type=hidden])), select, textarea {
     inline-size: 100%;
     min-block-size: var(--tap);
-    padding: var(--space-2xs) var(--space-xs);
-    background: var(--canvas);
-    border: var(--hairline);
+    padding: 0.4rem 0.7rem;
+    background: var(--field);
+    border: 1px solid var(--line-strong);
     border-radius: var(--radius-s);
-    /* Labels wrap their controls and are bold; what you type is not. */
+    box-shadow: var(--shadow-1);
     font-weight: 400;
+    transition: border-color var(--quick), box-shadow var(--quick);
   }
-  input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: -1px; border-color: transparent; }
-  input:disabled { color: var(--text-quiet); }
-  input[type=checkbox], input[type=radio] { inline-size: 1.15em; block-size: 1.15em; accent-color: var(--accent); }
+  :is(input, select, textarea):hover:not(:disabled, :focus) { border-color: color-mix(in oklab, var(--line-strong), var(--text) 18%); }
+  :is(input, select, textarea):focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+  input::placeholder, textarea::placeholder { color: var(--text-faint); }
+  input:disabled, select:disabled { background: var(--surface-sunken); color: var(--text-quiet); box-shadow: none; }
+  input[type=checkbox], input[type=radio] { inline-size: 1.05em; block-size: 1.05em; margin: 0; accent-color: var(--accent); }
+  /* A chevron drawn with gradients: no image, so img-src stays 'self'. */
+  select {
+    appearance: none;
+    padding-inline-end: 2.1rem;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--text-quiet) 50%),
+      linear-gradient(135deg, var(--text-quiet) 50%, transparent 50%);
+    background-position: right 1rem center, right 0.7rem center;
+    background-size: 0.3rem 0.3rem;
+    background-repeat: no-repeat;
+  }
+  select:dir(rtl) { background-position: left 0.7rem center, left 1rem center; }
+  textarea { resize: vertical; line-height: 1.5; }
+  input[type=number] { font-variant-numeric: tabular-nums; }
 
   button, .button {
     display: inline-flex;
@@ -128,138 +194,241 @@
     justify-content: center;
     gap: var(--space-2xs);
     min-block-size: var(--tap);
-    padding: var(--space-2xs) var(--space-s);
-    border: var(--hairline);
+    padding: 0.4rem 0.95rem;
+    border: 1px solid var(--line-strong);
     border-radius: var(--radius-s);
-    background: var(--surface-sunken);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-1);
     color: var(--text);
+    font-size: var(--step--1);
     font-weight: 600;
     line-height: 1.2;
     text-align: center;
     text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
+    transition: background-color var(--quick), border-color var(--quick), color var(--quick), box-shadow var(--quick), transform var(--quick);
   }
-  button:hover, .button:hover { background: color-mix(in oklab, var(--surface-sunken), var(--text) 6%); }
-  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  :is(button, .button):hover { background: color-mix(in oklab, var(--surface-raised), var(--text) 5%); text-decoration: none; }
+  :is(button, .button):active { transform: translateY(1px); }
+  :is(button, .button):focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-  table { border-collapse: collapse; inline-size: 100%; }
-  th, td { padding: var(--space-2xs) var(--space-xs); text-align: start; border-block-end: var(--hairline); vertical-align: middle; }
-  th { color: var(--text-quiet); font-size: var(--step--1); font-weight: 600; }
-  tbody th { color: var(--text); font-size: inherit; }
+  table { border-collapse: separate; border-spacing: 0; inline-size: 100%; }
+  th, td { padding: 0.55rem var(--space-xs); text-align: start; border-block-end: var(--hairline); vertical-align: middle; }
+  thead th { color: var(--text-quiet); font-size: var(--step--2); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; background: var(--surface-sunken); }
+  tbody th { color: var(--text); font-size: inherit; font-weight: 550; }
   tbody tr:last-child > * { border-block-end: 0; }
+  tbody tr:hover > * { background-color: var(--hover); }
 
   ul.plain, ol.plain { list-style: none; padding: 0; }
 
   fieldset { display: grid; gap: var(--space-2xs); min-inline-size: 0; padding: var(--space-xs) var(--space-s) var(--space-s); border: var(--hairline); border-radius: var(--radius-m); }
-  legend { padding-inline: var(--space-3xs); font-weight: 600; }
-  textarea { resize: vertical; line-height: 1.45; }
+  legend { padding-inline: var(--space-3xs); font-size: var(--step--1); font-weight: 650; }
   summary { cursor: pointer; inline-size: fit-content; }
-  progress { inline-size: 100%; block-size: 0.6rem; appearance: none; border: 0; border-radius: 999px; background: var(--surface-sunken); overflow: hidden; }
-  progress::-webkit-progress-bar { background: var(--surface-sunken); }
-  progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
-  progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+  dt { color: var(--text-quiet); }
 
-  @media (prefers-reduced-motion: no-preference) {
-    button, .button, a { transition: background-color 0.15s, color 0.15s; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
   }
 }
 
-/* ---- Components --------------------------------------------------------- */
+/* ---- Shell ---------------------------------------------------------------- */
 
-@layer components {
-  /* Buttons: variants by meaning. */
-  .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .primary:hover { background: color-mix(in oklab, var(--accent), var(--text) 12%); }
-  .danger { color: var(--danger); }
-  .danger:hover { background: var(--danger-tint); }
-  .quiet { background: transparent; border-color: transparent; color: var(--text-quiet); font-weight: 500; }
-  .quiet:hover { background: var(--surface-sunken); color: var(--text); }
-  /* Compact still meets the tap height; it only loses horizontal room and size. */
-  .compact { padding-inline: var(--space-xs); font-size: var(--step--1); }
+@layer shell {
+  /* The brand: the converging mark and the name. */
+  .brand { display: inline-flex; align-items: center; gap: 0.55rem; color: var(--text); font-weight: 750; font-size: var(--step-1); letter-spacing: -0.02em; text-decoration: none; }
+  .brand:hover { text-decoration: none; }
+  .logo { inline-size: 1.65rem; block-size: 1.65rem; flex: none; fill: none; stroke-width: 2.6; stroke-linecap: round; }
+  .logo-a { stroke: var(--accent); opacity: 0.55; }
+  .logo-b { stroke: var(--accent); }
+  .logo-c { stroke: var(--accent-2); opacity: 0.8; }
+  .logo-dot { fill: var(--accent); stroke: none; }
 
-  /* Site header: brand and account on one row (the account wraps under the
-     brand at big text sizes), the sections on the next; all three on one row
-     once the header is wide enough. The query is needed because the sections
-     scroll, so their min-content never forces a wrap by itself. */
-  .site-header {
-    container: header / inline-size;
+  .icon { inline-size: 1.15rem; block-size: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-button {
+    inline-size: var(--tap);
+    min-block-size: var(--tap);
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-quiet);
+  }
+  .icon-button:hover { background: var(--hover); color: var(--text); }
+
+  /* Top bar: phones and tablets. The sidebar opens over the page from it. */
+  .topbar {
     position: sticky;
     inset-block-start: 0;
-    z-index: 10;
-    background: color-mix(in oklab, var(--surface) 92%, transparent);
-    backdrop-filter: blur(8px);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-s);
+    padding: var(--space-2xs) var(--gutter);
+    padding-inline-end: calc(var(--gutter) - var(--space-2xs));
+    background: color-mix(in oklab, var(--canvas) 82%, transparent);
+    backdrop-filter: blur(12px) saturate(1.4);
     border-block-end: var(--hairline);
   }
-  .site-header-inner {
+
+  /* Sidebar: a sheet from the start edge on small screens (popover: light
+     dismiss, Escape and focus come free), always there on wide ones. */
+  .sidebar {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3xs) var(--space-s);
-    max-inline-size: var(--page);
-    margin-inline: auto;
-    padding: var(--space-2xs) var(--gutter);
+    flex-direction: column;
+    gap: var(--space-m);
+    inset: 0 auto 0 0;
+    inline-size: min(18rem, 86vi);
+    block-size: 100dvb;
+    max-block-size: none;
+    margin: 0;
+    padding: var(--space-s) var(--space-xs);
+    overflow-y: auto;
+    background: var(--sidebar);
+    color: var(--text);
+    border: 0;
+    border-inline-end: var(--hairline);
+    box-shadow: var(--shadow-3);
+    translate: 0 0;
+    transition: translate var(--moderate) var(--ease), display var(--moderate) allow-discrete, overlay var(--moderate) allow-discrete;
   }
-  .brand { margin-inline-end: auto; color: var(--text); font-weight: 800; font-size: var(--step-1); letter-spacing: -0.01em; }
-  .sections {
-    order: 1;
-    flex: 1 1 100%;
+  .sidebar:dir(rtl) { inset: 0 0 0 auto; }
+  .sidebar:not(:popover-open) { display: none; translate: -100% 0; }
+  .sidebar:dir(rtl):not(:popover-open) { translate: 100% 0; }
+  .sidebar:popover-open { translate: 0 0; }
+  @starting-style { .sidebar:popover-open { translate: -100% 0; } }
+  .sidebar::backdrop { background: oklch(0.15 0.02 280 / 0.45); backdrop-filter: blur(2px); }
+  .sidebar-head { display: flex; align-items: center; justify-content: space-between; padding-inline: var(--space-2xs) 0; }
+
+  .nav-group { display: grid; gap: 1px; }
+  .nav-heading { padding: 0 var(--space-xs) var(--space-3xs); color: var(--text-faint); font-size: var(--step--2); font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+  .nav-group a, .account-link {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: var(--space-3xs);
-    overflow-x: auto;
-    scrollbar-width: none;
-    /* Scrolls edge to edge on a phone, so a cut-off link reads as "more". */
-    margin-inline: calc(var(--gutter) * -1);
-    padding-inline: var(--gutter);
-    /* Room for focus rings inside the scroll area. */
-    padding-block: var(--space-3xs);
-  }
-  /* Two groups of sections (the models, then the account's own things),
-     split by a hairline. */
-  .sections hr { flex: none; align-self: stretch; margin: var(--space-2xs) var(--space-3xs); border: 0; border-inline-start: var(--hairline); }
-  .sections a, .account a {
-    display: inline-flex;
-    align-items: center;
+    gap: 0.7rem;
     min-block-size: var(--tap);
-    padding-inline: var(--space-2xs);
+    padding: 0.35rem var(--space-xs);
     border-radius: var(--radius-s);
     color: var(--text-quiet);
-    white-space: nowrap;
+    font-size: var(--step--1);
+    font-weight: 550;
+    text-decoration: none;
+    transition: background-color var(--quick), color var(--quick);
   }
-  .sections a:hover, .account a:hover { background: var(--surface-sunken); color: var(--text); }
-  .sections a[aria-current=page], .account a[aria-current=page] { background: var(--accent-tint); color: var(--text); font-weight: 600; }
-  .account { display: flex; align-items: center; gap: var(--space-3xs); }
-  .account a { max-inline-size: min(16rem, 45cqi); overflow: hidden; text-overflow: ellipsis; }
-  .account button { white-space: nowrap; }
-  @container header (inline-size > 52rem) {
-    .sections { order: 0; flex: 1 1 0; margin-inline: 0; padding-inline: 0; }
+  .nav-group a:hover, .account-link:hover { background: var(--hover); color: var(--text); text-decoration: none; }
+  .nav-group a[aria-current=page] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); }
+  .nav-group a[aria-current=page] .icon { color: var(--accent); }
+  .nav-group a[aria-current=page]::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -0.75rem;
+    inset-block: 0.55rem;
+    inline-size: 3px;
+    border-radius: var(--radius-round);
+    background: var(--accent);
   }
 
-  /* Pages. */
+  .account { display: flex; align-items: center; gap: var(--space-3xs); margin-block-start: auto; padding-block-start: var(--space-s); border-block-start: var(--hairline); }
+  .account-link { flex: 1 1 auto; min-inline-size: 0; padding-inline: var(--space-2xs); }
+  .account-link[aria-current=page] { background: var(--surface); color: var(--text); }
+  .account-name { display: grid; min-inline-size: 0; color: var(--text); line-height: 1.25; }
+  .account-name, .account-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .account-role { color: var(--text-faint); font-size: var(--step--2); font-weight: 500; }
+  .account form { display: contents; }
+
+  .avatar {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: var(--radius-round);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: var(--on-accent);
+    font-size: var(--step--1);
+    font-weight: 700;
+  }
+
+  /* Wide screens: the sidebar is a column of the page. */
+  @media (width >= 60rem) {
+    body:has(> .sidebar) {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      /* The sidebar's color runs the full height, however long the page. */
+      background: linear-gradient(to right, var(--sidebar) calc(var(--sidebar-width) - 1px), var(--line) 0 var(--sidebar-width), var(--canvas) 0);
+    }
+    body:has(> .sidebar):dir(rtl) { background: linear-gradient(to left, var(--sidebar) calc(var(--sidebar-width) - 1px), var(--line) 0 var(--sidebar-width), var(--canvas) 0); }
+    body > .topbar { display: none; }
+    .sidebar,
+    .sidebar:not(:popover-open) {
+      display: flex;
+      position: sticky;
+      inset: 0 auto auto 0;
+      inline-size: auto;
+      block-size: 100dvb;
+      box-shadow: none;
+      translate: none;
+      transition: none;
+    }
+    .sidebar-head .close { display: none; }
+    body:has(> .sidebar) > .page { grid-column: 2; }
+  }
+
+  /* The page: a column of sections. */
   .page {
     display: grid;
     /* minmax(0, 1fr), not auto: a long select or code never widens the page. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-m);
     align-content: start;
+    inline-size: 100%;
     max-inline-size: var(--page);
     margin-inline: auto;
-    padding: var(--space-m) var(--gutter) var(--space-l);
+    padding: var(--space-m) var(--gutter) var(--space-xl);
   }
+  @media (width >= 60rem) { .page { padding-block-start: var(--space-l); } }
   /* A part of a page that opts out of HTMX boosting (the Playground) still
      lays out as part of the page. */
   .page > [hx-boost] { display: contents; }
-  /* Title, a line about the page, and the page's own actions at the end;
-     the actions drop below the title when there is no room beside it. */
-  .page-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-m); }
-  .page-header > :first-child { flex: 1 1 20rem; min-inline-size: 0; display: grid; gap: var(--space-3xs); }
-  .page-header h1 code { font-size: 0.8em; }
-  .page-actions { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
   #flash:empty { display: none; }
 
-  /* Log in, join: one centred panel. */
-  .page.auth { --page: 26rem; padding-block-start: clamp(var(--space-l), 10dvb, 6rem); }
-  .wordmark { font-size: var(--step-3); font-weight: 800; letter-spacing: -0.02em; }
+  /* Page header: where you are, the title, a line about it, its actions. */
+  .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-s) var(--space-m); padding-block-end: var(--space-3xs); }
+  .page-title { flex: 1 1 24rem; min-inline-size: 0; display: grid; gap: var(--space-3xs); }
+  .page-title h1 code { font-size: 0.7em; vertical-align: 0.12em; }
+  .eyebrow { color: var(--accent); font-size: var(--step--2); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  .eyebrow a { color: inherit; }
+  .lede { color: var(--text-quiet); }
+  .page-actions { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+
+  /* Log in, join: one panel in the middle of a quiet wash. */
+  .page.auth { --page: 26rem; min-block-size: 100dvb; align-content: center; padding-block: var(--space-xl); }
+  body:has(> .page.auth) { background: radial-gradient(60rem 30rem at 50% -10%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 70%), var(--canvas); }
+  .auth-panel { gap: var(--space-m); padding: var(--space-l) clamp(1.25rem, 5vi, var(--space-l)); box-shadow: var(--shadow-2); }
+  .auth-head { display: grid; justify-items: center; gap: var(--space-2xs); text-align: center; }
+  .auth-head .logo { inline-size: 2.75rem; block-size: 2.75rem; }
+  .auth-head p { color: var(--text-quiet); }
+  .auth-panel .form > .primary { justify-self: stretch; }
+  .auth-panel code { white-space: nowrap; }
+  .wordmark { font-size: var(--step-3); font-weight: 750; letter-spacing: -0.03em; }
+}
+
+/* ---- Components ------------------------------------------------------------- */
+
+@layer components {
+  /* Buttons by meaning. */
+  .primary { background: var(--accent); border-color: transparent; color: var(--on-accent); box-shadow: var(--shadow-1), inset 0 1px 0 oklch(1 0 0 / 0.15); }
+  .primary:hover { background: var(--accent-strong); color: var(--on-accent); }
+  .danger { color: var(--danger); }
+  .danger:hover { background: var(--danger-tint); border-color: color-mix(in oklab, var(--danger) 40%, var(--line)); color: var(--danger); }
+  .quiet { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-quiet); }
+  .quiet:hover { background: var(--hover); color: var(--text); }
+  .quiet.danger { color: color-mix(in oklab, var(--danger) 85%, var(--text-quiet)); }
+  .quiet.danger:hover { background: var(--danger-tint); color: var(--danger); }
+  .compact { min-block-size: var(--tap-compact); padding: 0.25rem 0.7rem; }
 
   /* Panels: the one surface everything sits on. */
   .panel {
@@ -267,124 +436,257 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-s);
     align-content: start;
+    min-inline-size: 0;
     padding: var(--panel-pad);
     background: var(--surface);
     border: var(--hairline);
-    border-radius: var(--radius-m);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-1);
   }
-  .panel-header { display: grid; gap: var(--space-3xs); }
-  /* A panel header with actions: same wrap as the page header. */
-  .panel-header:has(> .row-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-s); }
-  .panel-header:has(> .row-actions) > :first-child { flex: 1 1 18rem; min-inline-size: 0; display: grid; gap: var(--space-3xs); }
-  .panel.off > :not(.panel-header) { opacity: 0.65; }
-  .panels { display: grid; gap: var(--space-m); grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); align-items: start; }
-  /* Panels of figures need room for a table each. */
-  .panels.reports { grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); }
+  /* A panel whose list runs edge to edge; its header keeps the padding. */
+  .panel.flush { padding: 0; gap: 0; overflow: clip; }
+  .panel.flush > .panel-header { padding: var(--space-s) var(--panel-pad); border-block-end: var(--hairline); }
+  .panel.flush > .rows > li { padding-inline: var(--panel-pad); }
+  .panel.flush > .empty { padding: var(--panel-pad); }
+  .panel.off { background: color-mix(in oklab, var(--surface), var(--canvas) 50%); }
+  .panel.off > :not(.panel-header) { opacity: 0.6; }
+  /* A panel that invites an action (create a key, invite someone). */
+  .accent-panel { background: linear-gradient(180deg, var(--accent-wash), var(--surface) 70%); border-color: color-mix(in oklab, var(--accent) 22%, var(--line)); }
+  .danger-zone { border-color: color-mix(in oklab, var(--danger) 30%, var(--line)); }
+  .danger-zone h2 { color: var(--danger); }
+  .danger-zone > form { justify-self: start; }
 
-  /* A main column with a side column: side by side when both fit, the side
-     below the main one otherwise. */
+  .panel-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2xs) var(--space-s); }
+  .panel-title { flex: 1 1 10rem; min-inline-size: 0; display: grid; gap: 0.35rem; }
+  .panel-title h2 { display: flex; align-items: center; gap: 0.55rem; }
+  .panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); }
+  .panel-actions form { display: contents; }
+  .section-head { display: grid; gap: var(--space-3xs); }
+  .count { padding: 0.1em 0.6em; border-radius: var(--radius-round); background: var(--surface-sunken); color: var(--text-quiet); font-size: var(--step--2); font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.6; }
+
+  .panels { display: grid; gap: var(--space-m); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+  .panels.reports { grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr)); }
+
+  /* A main column and a side column: side by side when both fit. */
   .with-aside { display: flex; flex-wrap: wrap; gap: var(--space-m); align-items: flex-start; }
   .with-aside > .main-column { flex: 999 1 34rem; min-inline-size: 0; display: grid; gap: var(--space-m); }
   .with-aside > .side-column { flex: 1 1 20rem; min-inline-size: 0; display: grid; gap: var(--space-m); }
+  @media (width >= 60rem) { .with-aside > .side-column { position: sticky; inset-block-start: var(--space-l); } }
 
   /* Every one-column grid gets a minmax(0, 1fr) column, never the auto
      one: an auto column grows to its widest control and the page with it. */
-  :is(.page, .panel, .form, .field, .rows, .row-main, .row-more, .main-column, .side-column, .callout, .pg-panel, .pg-messages, .pg-msg, .pg-diag) {
+  :is(.page, .panel, .form, .field, .rows, .row-main, .row-more, .main-column, .side-column, .callout, .empty-state, .pg-panel, .pg-messages, .pg-msg, .pg-diag) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .meta, .hint, .empty { color: var(--text-quiet); }
+  /* Text roles. */
+  .meta { color: var(--text-quiet); }
+  .hint { color: var(--text-quiet); font-size: var(--step--1); font-weight: 400; }
   .meta > .hint { font-size: inherit; }
-  .hint { font-size: var(--step--1); font-weight: 400; }
   .caution { color: var(--caution); }
+  .empty { color: var(--text-quiet); }
+
+  /* Nothing here yet: says so, and offers the way in. */
+  .empty-state {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2xs);
+    padding: var(--space-xl) var(--space-m);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-l);
+    background: color-mix(in oklab, var(--surface) 50%, transparent);
+    text-align: center;
+  }
+  .empty-state p { color: var(--text-quiet); }
+  .empty-state .button { margin-block-start: var(--space-2xs); }
+
+  /* State: a dot, and badges. */
+  .status { display: inline-block; flex: none; inline-size: 0.55rem; block-size: 0.55rem; border-radius: 50%; background: var(--text-faint); vertical-align: 0.1em; }
+  .status.on { background: var(--good); box-shadow: 0 0 0 3px color-mix(in oklab, var(--good) 22%, transparent); }
+  .row-title > .status { margin-inline-end: 0.45rem; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.05em 0.55em;
+    border-radius: var(--radius-round);
+    background: var(--surface-sunken);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--text-quiet);
+    font-size: var(--step--2);
+    font-weight: 600;
+    line-height: 1.6;
+    vertical-align: 0.1em;
+    white-space: nowrap;
+  }
+  .badge.accent { background: var(--accent-tint); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 25%, transparent); color: var(--accent-strong); }
+  .badge.ok { background: var(--good-tint); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--good) 25%, transparent); color: var(--good); }
+  .badge.warn { background: var(--caution-tint); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--caution) 28%, transparent); color: var(--caution); }
+  .badge.error { background: var(--danger-tint); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 25%, transparent); color: var(--danger); }
+  .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; max-inline-size: none; }
+  .address code { font-size: var(--step--1); }
 
   /* Forms. */
   .form { display: grid; gap: var(--space-s); }
-  .field { display: grid; gap: var(--space-3xs); font-weight: 600; }
-  .field .hint { display: block; }
-  /* Short fields share a line while they keep a readable width. */
-  .field-grid { display: grid; gap: var(--space-s); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; }
-  .field-grid.small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2xs); }
-  .checkbox { display: flex; align-items: center; gap: var(--space-2xs); min-block-size: var(--tap); font-weight: 400; }
+  .field { display: grid; gap: 0.3rem; font-size: var(--step--1); font-weight: 600; }
+  .field > input, .field > select, .field > textarea { font-size: var(--step-0); }
+  .field .hint { display: block; font-size: var(--step--1); }
+  .field > code { justify-self: start; }
+  .field-grid { display: grid; gap: var(--space-s); grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); align-items: start; }
+  .field-grid.small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-2xs); }
+  .checkbox { display: inline-flex; align-items: center; gap: 0.5rem; min-block-size: var(--tap-compact); font-weight: 400; cursor: pointer; }
   .checkbox > input { flex: none; }
-  /* A model's context window (M11): a short number field with its word, next to the switches. */
-  .context-field { display: flex; align-items: center; gap: var(--space-2xs); min-block-size: var(--tap); font-weight: 400; flex: 0 1 auto; }
-  .context-field > input { inline-size: 9rem; }
-  /* Choices that wrap into columns (grants, key scopes). */
-  .checklist { display: grid; gap: 0 var(--space-m); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+  .checklist { display: grid; gap: 0 var(--space-m); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
   /* A row of controls that wraps: the text input takes what is left. */
-  .field-row { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-xs); align-items: center; }
+  .field-row { display: flex; flex-wrap: wrap; gap: var(--space-2xs); align-items: center; }
   .field-row > input:where(:not([type=checkbox], [type=radio])) { flex: 1 1 14rem; inline-size: auto; }
   .field-row > select { flex: 1 1 auto; inline-size: auto; max-inline-size: 22rem; }
   .field-row > :is(button, .button, .checkbox) { flex: 0 1 auto; }
   .field-row > * { min-inline-size: 0; }
   .field-row > .push { margin-inline-start: auto; }
-  .form > :is(button, .button), .panel > .button { justify-self: start; }
-  /* Save, then a way out. */
+  .form > :is(button, .button), .panel > .button, .form .form > button { justify-self: start; }
   .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-s); }
-  textarea.prompt { font: var(--step--1) / 1.55 var(--font-mono); min-block-size: 14rem; }
+  /* Long forms keep Save in reach. */
+  .sticky-actions {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 5;
+    margin-inline: calc(var(--space-2xs) * -1);
+    padding: var(--space-xs) var(--space-2xs);
+    background: color-mix(in oklab, var(--canvas) 85%, transparent);
+    backdrop-filter: blur(10px);
+    border-block-start: var(--hairline);
+  }
+  textarea.prompt { font: var(--step--1) / 1.6 var(--font-mono); min-block-size: 14rem; }
+  /* A model's context window: a short number field with its word. */
+  .context-field { display: inline-flex; align-items: center; gap: var(--space-2xs); font-weight: 400; color: var(--text-quiet); font-size: var(--step--1); }
+  .context-field > input { inline-size: 8.5rem; min-block-size: var(--tap-compact); }
 
   /* Disclosure: details that open more of the same panel. */
-  .disclosure > summary { color: var(--text-quiet); font-size: var(--step--1); padding-block: var(--space-3xs); }
+  .disclosure > summary { display: flex; align-items: center; gap: 0.4rem; color: var(--text-quiet); font-size: var(--step--1); padding-block: var(--space-3xs); list-style: none; }
+  .disclosure > summary::-webkit-details-marker { display: none; }
+  .disclosure > summary::before { content: ""; inline-size: 0.4rem; block-size: 0.4rem; border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor; rotate: -45deg; transition: rotate var(--quick) var(--ease); }
+  .disclosure[open] > summary::before { rotate: 45deg; }
   .disclosure > summary:hover { color: var(--text); }
   .disclosure[open] > summary { margin-block-end: var(--space-xs); }
 
   /* Messages. */
-  .notice { padding: var(--space-xs) var(--space-s); border-radius: var(--radius-s); border-inline-start: 0.25rem solid; max-inline-size: none; }
-  .notice.error { background: var(--danger-tint); color: var(--danger); }
-  .notice.ok { background: var(--good-tint); color: var(--good); }
-  .notice.warn { background: var(--caution-tint); color: var(--caution); }
-  .callout { display: grid; gap: var(--space-xs); justify-items: start; padding: var(--space-s); background: var(--accent-tint); border-radius: var(--radius-s); }
-  .callout > * { max-inline-size: 100%; }
-
-  .badge {
-    display: inline-block;
-    padding: 0.1em 0.55em;
-    border-radius: 999px;
-    background: var(--surface-sunken);
-    color: var(--text-quiet);
-    font-size: 0.78em;
-    font-weight: 600;
-    line-height: 1.5;
-    vertical-align: 0.1em;
-    white-space: nowrap;
+  .notice { padding: var(--space-xs) var(--space-s); border-radius: var(--radius-m); border: 1px solid; max-inline-size: none; font-size: var(--step--1); }
+  .notice.error { background: var(--danger-tint); border-color: color-mix(in oklab, var(--danger) 30%, transparent); color: var(--danger); }
+  .notice.ok { background: var(--good-tint); border-color: color-mix(in oklab, var(--good) 30%, transparent); color: var(--good); }
+  .notice.warn { background: var(--caution-tint); border-color: color-mix(in oklab, var(--caution) 32%, transparent); color: var(--caution); }
+  .test-result:empty { display: none; }
+  .callout {
+    display: grid;
+    gap: var(--space-xs);
+    justify-items: start;
+    padding: var(--space-s);
+    background: var(--accent-tint);
+    border: 1px solid color-mix(in oklab, var(--accent) 30%, transparent);
+    border-radius: var(--radius-m);
   }
-  .badge.ok { background: var(--good-tint); color: var(--good); }
-  .badge.warn { background: var(--caution-tint); color: var(--caution); }
-  .badge.error { background: var(--danger-tint); color: var(--danger); }
-
+  .callout > * { max-inline-size: 100%; }
   .copy-line { display: flex; flex-wrap: wrap; gap: var(--space-2xs); align-items: center; inline-size: 100%; }
   .copy-line code {
     flex: 1 1 14rem;
     min-inline-size: 0;
-    padding: var(--space-2xs) var(--space-xs);
-    background: var(--surface);
-    border: var(--hairline);
+    padding: 0.55rem var(--space-xs);
+    background: var(--field);
     border-radius: var(--radius-s);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    font-size: var(--step--1);
   }
-  /* Preformatted text: prompts, request bodies. */
-  .code-block { padding: var(--space-xs) var(--space-s); background: var(--surface-sunken); border-radius: var(--radius-s); max-block-size: 28rem; overflow: auto; }
+  .code-block { padding: var(--space-xs) var(--space-s); background: var(--surface-sunken); border: var(--hairline); border-radius: var(--radius-m); max-block-size: 28rem; overflow: auto; }
 
-  /* Lists of things (people, keys, models, history): rows that wrap. The
-     main block takes the room; actions sit at the end, or drop below it
-     when the row gets narrow. No media query needed. */
+  /* Lists of things (keys, people, history): rows that wrap. The main
+     block takes the room; actions sit at the end, or drop below it. */
   .rows { list-style: none; padding: 0; display: grid; }
-  .rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-s); padding-block: var(--space-xs); border-block-end: var(--hairline); }
+  .rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-s); padding-block: var(--space-xs); border-block-end: var(--hairline); transition: background-color var(--quick); }
   .rows > li:last-child { border-block-end: 0; }
-  .rows > li:first-child { padding-block-start: 0; }
-  .row-main { flex: 1 1 16rem; min-inline-size: 0; display: grid; gap: 0.1rem; }
+  .panel:not(.flush) > .rows > li:first-child { padding-block-start: 0; }
+  .panel.flush > .rows > li:hover { background: var(--hover); }
+  .row-main { flex: 1 1 16rem; min-inline-size: 0; display: grid; gap: 0.15rem; }
   .row-title { font-weight: 600; }
-  .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); }
+  .row-main > .meta { font-size: var(--step--1); }
+  .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs); }
   .row-actions form { display: contents; }
-  /* What a row holds beyond its line (defaults, earlier prompts). */
   .row-more { flex: 1 1 100%; min-inline-size: 0; display: grid; gap: var(--space-2xs); }
-  .rows > li.off > :is(.row-main, form) { opacity: 0.6; }
-  /* A row that is a form of its own (a model's id and switches). */
-  .row-form { flex: 1 1 26rem; min-inline-size: 0; }
-  input.row-form { flex-basis: 16rem; inline-size: auto; }
+  .rows > li.off > :is(.row-main, .avatar) { opacity: 0.55; }
+  /* Facts about a row: small labelled values on one wrapping line. */
+  .facts { display: flex; flex-wrap: wrap; gap: 0.15rem var(--space-s); font-size: var(--step--1); }
+  .facts > div { display: flex; gap: 0.35rem; }
+  .facts dd { color: var(--text); }
+
+  /* A connection's models: a stacked card per model on narrow panels,
+     aligned columns (subgrid, so every row shares the header's tracks)
+     once the panel is wide enough. */
+  .connection { container: connection / inline-size; }
+  .model-table { margin-inline: calc(var(--panel-pad) * -1); border-block: var(--hairline); }
+  .model-head { display: none; }
+  .models { list-style: none; padding: 0; display: grid; }
+  .model {
+    display: grid;
+    gap: var(--space-2xs);
+    padding: var(--space-xs) var(--panel-pad);
+    border-block-end: var(--hairline);
+    transition: background-color var(--quick);
+  }
+  .model:last-child { border-block-end: 0; }
+  .model:hover { background: var(--hover); }
+  .model-form { display: grid; justify-items: start; gap: var(--space-2xs); }
+  .model-id { justify-self: stretch; font-family: var(--font-mono); font-size: var(--step--1); }
+  .model-upstream { max-inline-size: 100%; color: var(--text-quiet); }
+  .switches { display: flex; flex-wrap: wrap; gap: 0 var(--space-s); font-size: var(--step--1); }
+  .model .row-actions { justify-content: flex-start; }
+  .model.off > :is(.model-form, .row-more) { opacity: 0.6; }
+  .model.off { background: color-mix(in oklab, var(--surface-sunken) 60%, transparent); }
+  @container connection (inline-size >= 54rem) {
+    .model-table {
+      display: grid;
+      grid-template-columns: minmax(11rem, 1.25fr) minmax(9rem, 1fr) max-content max-content max-content;
+      column-gap: var(--space-s);
+    }
+    .model-head, .models, .model { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+    .model-head {
+      align-items: center;
+      padding: 0.45rem var(--panel-pad);
+      background: var(--surface-sunken);
+      border-block-end: var(--hairline);
+      color: var(--text-quiet);
+      font-size: var(--step--2);
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .model { align-items: center; row-gap: var(--space-3xs); padding-block: var(--space-2xs); }
+    .model-form { display: contents; }
+    .model-upstream { inline-size: auto; justify-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .context-label { display: none; }
+    .model .row-actions { justify-content: flex-end; flex-wrap: nowrap; }
+    .model > .row-more { grid-column: 1 / -1; }
+    .model > .row-more:not(:has(> .hint)) > .disclosure:not([open]) { margin-block-start: -0.15rem; }
+  }
+
+  /* Import: the upstream's models, ticked to offer. Same idea as above. */
+  .import-table { container: imports / inline-size; margin-block: calc(var(--space-2xs) * -1); }
+  .import-head { display: none; }
+  .imports { list-style: none; padding: 0; display: grid; }
+  .import { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-s); padding-block: var(--space-xs); border-block-end: var(--hairline); }
+  .import:last-child { border-block-end: 0; }
+  .import-name { flex: 1 1 100%; min-inline-size: 0; }
+  .import-id { flex: 1 1 14rem; inline-size: auto; font-family: var(--font-mono); font-size: var(--step--1); }
+  .import.off { opacity: 0.6; }
+  @container imports (inline-size >= 46rem) {
+    .import-head, .import { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 13rem; column-gap: var(--space-s); align-items: center; }
+    .import-head { padding-block: var(--space-2xs); border-block-end: var(--hairline); color: var(--text-quiet); font-size: var(--step--2); font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+    .import { padding-block: var(--space-2xs); }
+    .import-name { overflow: hidden; }
+    .import-name code { white-space: nowrap; }
+    .import-done { grid-column: 2 / -1; }
+    .context-field .context-label { display: none; }
+  }
 
   /* Cards: things to open, in a grid that fills the width it gets. */
-  .cards { display: grid; gap: var(--space-s); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+  .cards { display: grid; gap: var(--space-s); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
   .card-link {
     display: grid;
     gap: var(--space-2xs);
@@ -392,37 +694,72 @@
     padding: var(--panel-pad);
     background: var(--surface);
     border: var(--hairline);
-    border-radius: var(--radius-m);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-1);
     color: var(--text);
+    text-decoration: none;
+    transition: border-color var(--quick), box-shadow var(--quick), translate var(--quick) var(--ease);
   }
-  .card-link:hover { border-color: var(--accent); }
+  .card-link:hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); box-shadow: var(--shadow-2); translate: 0 -2px; text-decoration: none; }
   .card-link h2 { font-size: var(--step-1); }
-  .card-link.off { opacity: 0.65; }
+  .card-link .meta { font-size: var(--step--1); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2xs); margin-block-end: var(--space-3xs); }
+  .card-top .avatar { inline-size: 2.25rem; block-size: 2.25rem; border-radius: var(--radius-m); }
+  .card-foot { padding-block-start: var(--space-2xs); border-block-start: var(--hairline); margin-block-start: var(--space-3xs); }
+  .card-link.off { opacity: 0.6; }
 
   /* Figures: a label, a big number, a line under it. */
-  .stats { display: grid; gap: var(--space-s); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
-  .stat { display: grid; gap: 0.1rem; padding: var(--space-s); background: var(--surface); border: var(--hairline); border-radius: var(--radius-m); }
-  .stat strong { font-size: var(--step-2); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .stats { display: grid; gap: var(--space-s); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
+  .stat {
+    position: relative;
+    display: grid;
+    gap: 0.15rem;
+    padding: var(--space-s) var(--panel-pad);
+    background: var(--surface);
+    border: var(--hairline);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-1);
+    overflow: clip;
+  }
+  .stat::before { content: ""; position: absolute; inset: 0 0 auto; block-size: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); opacity: 0.85; }
+  .stat-label { color: var(--text-quiet); font-size: var(--step--2); font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; }
+  .stat strong { font-size: var(--step-3); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 
-  /* Tables of figures: they scroll sideways inside their panel, first
-     column fixed, and never wrap a number. */
+  /* A filter bar above a report. */
+  .toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2xs); align-items: center; padding: var(--space-2xs); background: var(--surface); border: var(--hairline); border-radius: var(--radius-l); box-shadow: var(--shadow-1); }
+  .toolbar > select { flex: 1 1 11rem; inline-size: auto; max-inline-size: 18rem; }
+  .toolbar > .push { margin-inline-start: auto; }
+  .limits { display: grid; gap: var(--space-3xs); font-size: var(--step--1); }
+
+  /* Tables of figures: they scroll sideways inside their panel, the first
+     column stays, and numbers never wrap. */
   .table-scroll {
-    /* Positioned, so absolutely placed bits inside (visually hidden labels)
-       scroll with the table instead of widening the page. */
     position: relative;
     overflow-x: auto;
     margin-inline: calc(var(--panel-pad) * -1);
-    padding-inline: var(--panel-pad);
+    margin-block-end: calc(var(--panel-pad) * -1);
+    border-block-start: var(--hairline);
+    border-end-start-radius: var(--radius-l);
+    border-end-end-radius: var(--radius-l);
   }
+  .table-scroll:focus-visible { outline-offset: -2px; }
+  .data { font-size: var(--step--1); }
+  .data :is(th, td):first-child { padding-inline-start: var(--panel-pad); }
+  .data :is(th, td):last-child { padding-inline-end: var(--panel-pad); }
   .data tbody th { white-space: nowrap; }
   .data th:first-child, .data td:first-child { position: sticky; inset-inline-start: 0; background: var(--surface); z-index: 1; }
+  .data thead th:first-child { background: var(--surface-sunken); }
   .data .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .data td { white-space: nowrap; }
   .data td.wrap { white-space: normal; min-inline-size: 12rem; }
-  .data .meter { inline-size: 40%; min-inline-size: 8rem; }
+  .data .meter { inline-size: 38%; min-inline-size: 8rem; }
+  .panel > .table-scroll + .button { margin-block-start: calc(var(--panel-pad) + var(--space-2xs)); }
+  progress { display: block; inline-size: 100%; block-size: 0.5rem; appearance: none; border: 0; border-radius: var(--radius-round); background: var(--surface-sunken); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--surface-sunken); }
+  progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: var(--radius-round); }
+  progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: var(--radius-round); }
 
-  /* Sheets: forms that open over the page (the HTML popover API, so no
-     script). The browser centres them in the top layer. */
+  /* Sheets: forms that open over the page (the popover API, no script). */
   .sheet {
     margin: auto;
     inline-size: min(32rem, 100% - 2 * var(--gutter));
@@ -431,44 +768,49 @@
     background: var(--surface);
     color: var(--text);
     border: var(--hairline);
-    border-radius: var(--radius-m);
-    box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.3);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-3);
   }
-  .sheet::backdrop { background: rgb(0 0 0 / 0.45); }
+  .sheet::backdrop { background: oklch(0.15 0.02 280 / 0.45); }
 
   /* Persona settings: one line per parameter, how it is used and its value. */
   .params { display: grid; gap: var(--space-2xs) var(--space-m); grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
   .param { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(6rem, auto) minmax(6rem, 1.4fr); gap: var(--space-2xs); align-items: center; }
-  .param > code { overflow-wrap: anywhere; }
+  .param > code { justify-self: start; overflow-wrap: anywhere; }
 
-  /* Playground: up to three columns that sit side by side while each keeps
-     a readable width, a conversation in each, one message box under all. */
+  /* HTMX's own indicator styles are off; a running request dims its button. */
+  .htmx-request button[type=submit], button[type=submit].htmx-request { opacity: 0.6; cursor: progress; }
+  .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ---- Playground --------------------------------------------------------------- */
+
+@layer playground {
+  /* Up to three columns side by side while each keeps a readable width, a
+     conversation in each, one message box under all. */
   .pg-columns { display: grid; gap: var(--space-m); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
   .pg-col { gap: var(--space-xs); }
   .pg-head { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-s); align-items: center; }
   .pg-head select { flex: 1 1 12rem; inline-size: auto; min-inline-size: 0; }
-  .pg-tools { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
-  .pg-panel { display: grid; gap: var(--space-xs); padding: var(--space-s); background: var(--surface-sunken); border-radius: var(--radius-s); }
-  .pg-panel :is(input, select, textarea) { background: var(--surface); }
+  .pg-tools { display: flex; flex-wrap: wrap; gap: var(--space-3xs); }
+  .pg-panel { display: grid; gap: var(--space-xs); padding: var(--space-s); background: var(--surface-sunken); border: var(--hairline); border-radius: var(--radius-m); }
   .pg-messages { display: grid; gap: var(--space-xs); max-block-size: 65dvb; overflow-y: auto; overscroll-behavior: contain; }
-  .pg-msg { display: grid; gap: var(--space-2xs); padding: var(--space-xs) var(--space-s); border-radius: var(--radius-m); min-inline-size: 0; }
-  .pg-msg.user { justify-self: end; max-inline-size: 90%; background: var(--accent-tint); border-end-end-radius: var(--radius-s); }
-  .pg-msg.assistant { border: var(--hairline); border-end-start-radius: var(--radius-s); }
+  .pg-msg { display: grid; gap: var(--space-2xs); padding: var(--space-xs) var(--space-s); border-radius: var(--radius-l); min-inline-size: 0; }
+  .pg-msg.user { justify-self: end; max-inline-size: 88%; background: var(--accent); color: var(--on-accent); border-end-end-radius: var(--radius-s); }
+  .pg-msg.user code { background: oklch(1 0 0 / 0.15); box-shadow: none; }
+  .pg-msg.assistant { background: var(--surface-sunken); border: var(--hairline); border-end-start-radius: var(--radius-s); }
   .pg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
   .pg-reasoning { color: var(--text-quiet); font-size: var(--step--1); }
   .pg-diag { display: grid; gap: var(--space-3xs); font-size: var(--step--1); }
   .pg-diag .code-block { font-size: 0.85em; max-block-size: 20rem; }
-  .pg-totals { padding-block-start: var(--space-2xs); border-block-start: var(--hairline); }
+  .pg-totals { padding-block-start: var(--space-2xs); border-block-start: var(--hairline); font-variant-numeric: tabular-nums; }
   .pg-totals:empty { display: none; }
   .pg-compose {
     position: sticky;
     inset-block-end: var(--space-xs);
     z-index: 2;
-    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.12);
+    box-shadow: var(--shadow-3);
+    border-color: color-mix(in oklab, var(--accent) 25%, var(--line));
   }
   .pg-compose textarea { min-block-size: 4.5rem; }
-
-  /* HTMX's own inline indicator styles are off; requests dim their button. */
-  .htmx-request button[type=submit] { opacity: 0.6; }
-  .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

@@ -12,7 +12,9 @@ use axum::http::header::{ACCEPT, AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use chrono::Utc;
+use jiff::Timestamp;
+
+use crate::clock;
 use converge_core::anthropic;
 use converge_core::openai::{self, Endpoint, Usage};
 use converge_core::persona;
@@ -92,7 +94,7 @@ fn authenticate(headers: &HeaderMap, snap: &Snapshot) -> Result<KeyEntry, ApiErr
         return Err(ApiError::Unauthorized);
     }
     let key = snap.keys.get(&secret_hash(token.trim())).ok_or(ApiError::Unauthorized)?;
-    if key.expires_at.is_some_and(|t| t <= Utc::now()) {
+    if key.expires_at.is_some_and(|t| t <= Timestamp::now()) {
         return Err(ApiError::Unauthorized);
     }
     Ok(key.clone())
@@ -281,7 +283,7 @@ async fn run(
     let Some((model, persona)) = found else {
         return ApiError::ModelNotFound(name).into_response();
     };
-    let limits = snap.limits.get(&caller.principal).copied().unwrap_or_default();
+    let limits = snap.limits.get(&caller.principal).cloned().unwrap_or_default();
     // A long answer must not keep an old snapshot alive.
     drop(snap);
     if persona.is_some() && !matches!(endpoint, Endpoint::Chat | Endpoint::Responses) {
@@ -309,7 +311,7 @@ async fn run(
             Ok(t) => {
                 let meta = Meta {
                     id: response_id(),
-                    created_at: Utc::now().timestamp(),
+                    created_at: Timestamp::now().as_second(),
                     model: name.clone(),
                     reasoning: model.reasoning_items,
                     echo: t.echo,
@@ -355,7 +357,7 @@ async fn run(
     }
 
     // Limits last: a request refused for its content uses up nothing.
-    let permit = match st.limiter.check(caller.principal, caller.key, &limits, Instant::now(), Utc::now()) {
+    let permit = match st.limiter.check(caller.principal, caller.key, &limits, Instant::now(), Timestamp::now()) {
         Ok(p) => p,
         Err(refused) => {
             let mut g = UsageGuard::new(st, caller, &model, persona.as_deref(), endpoint, start, &limits, None);
@@ -453,7 +455,7 @@ async fn run(
                 out.push_back(Bytes::from(s.start()));
                 s
             });
-            let conv = Box::new(anthropic::Stream::new(&name, Utc::now().timestamp()));
+            let conv = Box::new(anthropic::Stream::new(&name, Timestamp::now().as_second()));
             Mode::Anthropic { split: Splitter::default(), conv, then, drop_usage_chunk: prep.injected_usage }
         } else {
             // A whole answer or an error: read it, translate it, answer.
@@ -476,7 +478,7 @@ async fn run(
                 return ApiError::Upstream(format!("connection `{}` answered something other than JSON", conn.name))
                     .into_response();
             };
-            let chat = anthropic::from_message(&msg, &name, Utc::now().timestamp());
+            let chat = anthropic::from_message(&msg, &name, Timestamp::now().as_second());
             guard.usage = openai::usage(&chat);
             let answer = match &meta {
                 Some(m) => responses::from_chat(&chat, m),
@@ -776,7 +778,7 @@ struct UsageGuard {
     sink: UsageSink,
     limiter: Arc<ApiLimiter>,
     metrics: Arc<Metrics>,
-    tz: chrono_tz::Tz,
+    tz: clock::Tz,
     /// The place on the key, freed when the request is over. None: turned
     /// away by a limit, so never in flight either.
     permit: Option<Permit>,
@@ -812,7 +814,7 @@ impl UsageGuard {
             sink: st.usage.clone(),
             limiter: st.limiter.clone(),
             metrics: st.metrics.clone(),
-            tz: limits.tz,
+            tz: limits.tz.clone(),
             permit,
             limited: None,
             caller,
@@ -853,8 +855,8 @@ impl Drop for UsageGuard {
         let total = self.start.elapsed();
         let client_closed = !self.finished;
         let u = self.usage.unwrap_or_default();
-        let now = Utc::now();
-        self.limiter.add_tokens(self.caller.principal, self.tz, now, u.prompt_tokens + u.completion_tokens);
+        let now = Timestamp::now();
+        self.limiter.add_tokens(self.caller.principal, &self.tz, now, u.prompt_tokens + u.completion_tokens);
         let status = match (self.limited, self.status.as_u16()) {
             (Some(_), _) => "limited",
             (None, 200..=299) => "2xx",

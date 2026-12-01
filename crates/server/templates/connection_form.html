@@ -2,11 +2,17 @@
 {% block title %}{% if id.is_some() %}Edit{% else %}Add{% endif %} connection · Converge{% endblock %}
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
-<header class="page-header"><div><h1>{% if id.is_some() %}Edit {{ name }}{% else %}Add a connection{% endif %}</h1></div></header>
+<header class="page-header">
+  <div class="page-title">
+    <p class="eyebrow"><a href="/connections">Connections</a></p>
+    <h1>{% if id.is_some() %}Edit {{ name }}{% else %}Add a connection{% endif %}</h1>
+  </div>
+</header>
 <div class="with-aside">
 <div class="main-column">
-<section class="panel">
-  <form method="post" action="{% if let Some(i) = id %}/connections/{{ i }}{% else %}/connections{% endif %}" class="form">
+<form method="post" action="{% if let Some(i) = id %}/connections/{{ i }}{% else %}/connections{% endif %}" class="form">
+  <section class="panel">
+    <header class="section-head"><h2>Upstream</h2><p class="hint">Where requests go and how to authenticate.</p></header>
     <div class="field-grid">
       <label class="field">Kind <span class="hint">What the upstream speaks. Gemini, OpenRouter, OpenAI and llama-swap are all OpenAI compatible.</span>
         <select name="kind">
@@ -26,6 +32,9 @@
     <label class="field">Extra headers <span class="hint">One <code>Name: value</code> per line, e.g. OpenRouter's <code>HTTP-Referer</code> and <code>X-Title</code>.{% if !header_names.is_empty() %} Stored now: {% for h in header_names %}<code>{{ h }}</code> {% endfor %}. Leave empty to keep them; anything entered replaces them all.{% endif %}</span>
       <textarea name="headers" rows="3" autocomplete="off"></textarea></label>
     {% if !header_names.is_empty() %}<label class="checkbox"><input type="checkbox" name="clear_headers" value="on"> Remove all extra headers</label>{% endif %}
+  </section>
+  <section class="panel">
+    <header class="section-head"><h2>Behavior</h2><p class="hint">How requests are translated and how long to wait.</p></header>
     <div class="field-grid">
       <label class="field">Responses API <span class="hint">How <code>/v1/responses</code> reaches this upstream. Native only if the upstream itself serves it, like OpenAI. Anthropic connections always translate.</span>
         <select name="responses">
@@ -43,21 +52,21 @@
       <label class="field">Seconds between chunks <span class="hint">A stream silent this long is cut.</span><input type="number" name="chunk_secs" value="{{ chunk_secs }}" min="1" max="3600" required></label>
     </div>
     <label class="checkbox"><input type="checkbox" name="enabled" value="on"{% if enabled %} checked{% endif %}> Enabled</label>
-    <div class="form-actions">
-      <button type="submit" class="primary">{% if id.is_some() %}Save{% else %}Add and import models{% endif %}</button>
-      <a href="/connections">Cancel</a>
-    </div>
-  </form>
-</section>
+  </section>
+  <div class="form-actions sticky-actions">
+    <button type="submit" class="primary">{% if id.is_some() %}Save{% else %}Add and import models{% endif %}</button>
+    <a href="/connections">Cancel</a>
+  </div>
+</form>
 </div>
 {% if let Some(i) = id %}
-<div class="side-column">
-<section class="panel">
+<aside class="side-column">
+<section class="panel danger-zone">
   <h2>Remove</h2>
   <p class="meta">Removes the connection, its models and every grant on them. Clients using those models get <code>model_not_found</code>. Refused while a persona runs on one of its models.</p>
   <form method="post" action="/connections/{{ i }}/delete" data-confirm="Remove {{ name }} and all its models?"><button type="submit" class="danger">Remove connection</button></form>
 </section>
-</div>
+</aside>
 {% endif %}
 </div>
 {% endblock %}

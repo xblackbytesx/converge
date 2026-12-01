@@ -2,10 +2,11 @@
 //! reads personas from the snapshot; the rules that change a request live
 //! in `core::persona`.
 
+use crate::clock::Ts;
 use anyhow::{Result, bail};
-use chrono::{DateTime, Utc};
 use converge_core::persona::{Params, PromptMode};
 use serde_json::Value;
+use sqlx::AssertSqlSafe;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -177,7 +178,7 @@ pub async fn update(pool: &PgPool, by: By<'_>, id: Uuid, input: &PersonaInput) -
 pub async fn delete(pool: &PgPool, id: Uuid) -> Result<()> {
     let mut tx = pool.begin().await?;
     for table in ["grants", "key_scopes"] {
-        sqlx::query(&format!("DELETE FROM {table} WHERE target_kind = 'persona' AND target_id = $1"))
+        sqlx::query(AssertSqlSafe(format!("DELETE FROM {table} WHERE target_kind = 'persona' AND target_id = $1")))
             .bind(id)
             .execute(&mut *tx)
             .await?;
@@ -213,11 +214,11 @@ const SELECT: &str = "SELECT p.id, p.public_id, p.title, p.description, p.model_
    FROM personas p JOIN models m ON m.id = p.model_id JOIN connections c ON c.id = m.connection_id";
 
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<Option<PersonaRow>> {
-    Ok(sqlx::query_as(&format!("{SELECT} WHERE p.id = $1")).bind(id).fetch_optional(pool).await?)
+    Ok(sqlx::query_as(AssertSqlSafe(format!("{SELECT} WHERE p.id = $1"))).bind(id).fetch_optional(pool).await?)
 }
 
 pub async fn list(pool: &PgPool) -> Result<Vec<PersonaRow>> {
-    Ok(sqlx::query_as(&format!("{SELECT} ORDER BY p.title, p.public_id")).fetch_all(pool).await?)
+    Ok(sqlx::query_as(AssertSqlSafe(format!("{SELECT} ORDER BY p.title, p.public_id"))).fetch_all(pool).await?)
 }
 
 impl PersonaRow {
@@ -240,7 +241,7 @@ impl PersonaRow {
 #[derive(sqlx::FromRow)]
 pub struct HistoryRow {
     pub id: i64,
-    pub at: DateTime<Utc>,
+    pub at: Ts,
     pub by_name: String,
     pub what: String,
     pub from_model: Option<Uuid>,

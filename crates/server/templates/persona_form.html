@@ -3,12 +3,15 @@
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div><h1>{% if id.is_some() %}{{ title }}{% else %}New persona{% endif %}</h1></div>
+  <div class="page-title">
+    <p class="eyebrow"><a href="/personas">Personas</a></p>
+    <h1>{% if id.is_some() %}{{ title }}{% else %}New persona{% endif %}</h1>
+  </div>
   {% if id.is_some() %}<div class="page-actions"><a class="button" hx-boost="false" href="/playground?pick={{ public_id }}">Open in Playground</a></div>{% endif %}
 </header>
 {% if paused %}<p class="notice warn">Paused: its model or that model's connection is off, so clients get <code>model_not_found</code>. Turn it back on under Connections or pick another model.</p>{% endif %}
 {% if groups.is_empty() %}
-<section class="panel"><p class="empty">A persona runs on a model. Add one under <a href="/connections">Connections</a> first.</p></section>
+<section class="empty-state"><h2>No models yet</h2><p>A persona runs on a model. Add one under <a href="/connections">Connections</a> first.</p></section>
 {% else %}
 <div class="with-aside">
 <div class="main-column">
@@ -62,14 +65,14 @@
 </form>
 </div>
 {% if let Some(i) = id %}
-<div class="side-column">
-<section class="panel">
+<aside class="side-column">
+<section class="panel accent-panel">
   <h2>Try it</h2>
   <p class="hint">Chat with it, tune a draft of this prompt and its settings, or compare it on other models. Saving a draft there lands in the history below.</p>
   <a class="button" hx-boost="false" href="/playground?pick={{ public_id }}">Open in Playground</a>
 </section>
-<section class="panel">
-  <h2>History</h2>
+<section class="panel flush">
+  <header class="panel-header"><div class="panel-title"><h2>History</h2></div></header>
   {% if history.is_empty() %}<p class="empty">No changes yet.</p>{% else %}
   <ul class="rows">
     {% for h in history %}
@@ -85,12 +88,12 @@
   </ul>
   {% endif %}
 </section>
-<section class="panel">
+<section class="panel danger-zone">
   <h2>Remove</h2>
   <p class="meta">Clients using <code>{{ public_id }}</code> get <code>model_not_found</code>. Its model stays.</p>
   <form method="post" action="/personas/{{ i }}/delete" data-confirm="Remove the persona {{ public_id }}?"><button type="submit" class="danger">Remove persona</button></form>
 </section>
-</div>
+</aside>
 {% endif %}
 </div>
 {% endif %}

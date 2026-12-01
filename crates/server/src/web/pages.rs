@@ -13,6 +13,7 @@ use serde::Deserialize;
 use super::session::{self, WebUser};
 use super::{ClientAddr, Nav, html};
 use crate::AppState;
+use crate::clock;
 use crate::error::{ApiError, WebError};
 use crate::users::{self, AcceptError};
 
@@ -129,7 +130,7 @@ struct SettingsPage {
     email: String,
     name: String,
     tz: String,
-    zones: Vec<&'static str>,
+    zones: Vec<String>,
     comfortable: bool,
     notice: Option<&'static str>,
 }
@@ -150,8 +151,8 @@ pub async fn settings(user: WebUser, Query(q): Query<Notice>) -> Page {
         nav: Nav::new(&user, "settings"),
         email: user.email.clone(),
         name: user.name.clone(),
-        tz: user.tz.name().to_string(),
-        zones: chrono_tz::TZ_VARIANTS.iter().map(|z| z.name()).collect(),
+        tz: clock::zone_name(&user.tz).to_string(),
+        zones: clock::zone_names(),
         comfortable: user.page_width == "comfortable",
         notice,
     })
@@ -164,7 +165,7 @@ pub struct ProfileForm {
 }
 
 pub async fn save_profile(State(st): State<AppState>, user: WebUser, Form(f): Form<ProfileForm>) -> Page {
-    if f.tz.parse::<chrono_tz::Tz>().is_err() {
+    if clock::zone(&f.tz).is_none() {
         return Err(ApiError::bad("unknown time zone").into());
     }
     sqlx::query("UPDATE users SET display_name = $2, tz = $3 WHERE id = $1")

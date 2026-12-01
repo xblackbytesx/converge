@@ -171,6 +171,11 @@ impl Nav {
         Nav { label: u.label().to_string(), admin: u.is_admin(), active, width: u.page_width }
     }
 
+    /// The account's first letter, for the avatar in the sidebar.
+    pub fn initial(&self) -> String {
+        initial(&self.label)
+    }
+
     /// `aria-current` for a section's link: `page` on the current one.
     pub fn on(&self, section: &str) -> &'static str {
         if self.active == section { "page" } else { "false" }
@@ -194,9 +199,14 @@ pub fn base_url(headers: &HeaderMap, secure: bool) -> String {
     format!("{}://{host}", if secure { "https" } else { "http" })
 }
 
+/// A name's first letter or digit, upper case, for an avatar.
+pub fn initial(name: &str) -> String {
+    name.chars().find(|c| c.is_alphanumeric()).map_or("?".into(), |c| c.to_uppercase().collect())
+}
+
 /// A date in the viewer's time zone.
-pub fn local_day(t: chrono::DateTime<chrono::Utc>, tz: chrono_tz::Tz) -> String {
-    t.with_timezone(&tz).format("%Y-%m-%d").to_string()
+pub fn local_day(t: jiff::Timestamp, tz: &crate::clock::Tz) -> String {
+    crate::clock::format(t, tz, "%Y-%m-%d")
 }
 
 /// The client's address, for login throttling. Behind a proxy (declared with

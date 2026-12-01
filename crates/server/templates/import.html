@@ -3,9 +3,10 @@
 {% block nav %}{% include "nav.html" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div>
-    <h1>Import models from {{ name }}</h1>
-    {% if error.is_none() %}<p class="meta">Tick the models to offer. The id is what clients send as <code>model</code>; change it now or later. The context is the window the upstream states, if any; check it matches what it actually serves.</p>{% endif %}
+  <div class="page-title">
+    <p class="eyebrow"><a href="/connections">Connections</a> / {{ name }}</p>
+    <h1>Import models</h1>
+    {% if error.is_none() %}<p class="lede">Tick the models to offer. The id is what clients send as <code>model</code>; change it now or later. The context is the window the upstream states, if any; check it matches what it actually serves.</p>{% endif %}
   </div>
 </header>
 {% if let Some(e) = error %}
@@ -14,20 +15,24 @@
 {% else %}
 <form method="post" action="/connections/{{ id }}/import" class="panel form">
   {% if rows.is_empty() %}<p class="empty">The upstream lists no models.</p>{% else %}
-  <ul class="rows">
-    {% for r in rows %}
-    <li{% if r.added %} class="off"{% endif %}>
-      {% if r.added %}
-      <div class="row-main"><span class="row-title"><code>{{ r.upstream }}</code> <span class="badge ok">added</span></span></div>
-      {% else %}
-      <label class="checkbox row-main"><input type="checkbox" name="on_{{ loop.index }}" value="on" aria-label="Import {{ r.upstream }}"> <code>{{ r.upstream }}</code></label>
-      <input type="hidden" name="up_{{ loop.index }}" value="{{ r.upstream }}">
-      <input class="row-form" type="text" name="pub_{{ loop.index }}" value="{{ r.suggested }}" maxlength="100" aria-label="Model id for {{ r.upstream }}">
-      <label class="context-field" title="Context window in tokens. Filled in when the upstream states it; empty is unknown.">context <input type="number" name="ctx_{{ loop.index }}" value="{{ r.context }}" min="1" step="1" inputmode="numeric" placeholder="unknown" aria-label="Context window for {{ r.upstream }}"></label>
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
+  <div class="import-table">
+    <div class="import-head" aria-hidden="true"><span>Upstream name</span><span>Model id</span><span>Context</span></div>
+    <ul class="imports">
+      {% for r in rows %}
+      <li class="import{% if r.added %} off{% endif %}">
+        {% if r.added %}
+        <span class="import-name"><code>{{ r.upstream }}</code></span>
+        <span class="import-done"><span class="badge ok">added</span></span>
+        {% else %}
+        <label class="checkbox import-name"><input type="checkbox" name="on_{{ loop.index }}" value="on" aria-label="Import {{ r.upstream }}"> <code>{{ r.upstream }}</code></label>
+        <input type="hidden" name="up_{{ loop.index }}" value="{{ r.upstream }}">
+        <input class="import-id" type="text" name="pub_{{ loop.index }}" value="{{ r.suggested }}" maxlength="100" aria-label="Model id for {{ r.upstream }}">
+        <label class="context-field" title="Context window in tokens. Filled in when the upstream states it; empty is unknown."><span class="context-label">context</span><input type="number" name="ctx_{{ loop.index }}" value="{{ r.context }}" min="1" step="1" inputmode="numeric" placeholder="unknown" aria-label="Context window for {{ r.upstream }}"></label>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
   {% endif %}
   <div class="form-actions"><button type="submit" class="primary">Import ticked models</button><a href="/connections">Done</a></div>
 </form>

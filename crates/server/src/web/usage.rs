@@ -8,9 +8,10 @@ use axum::body::Body;
 use axum::extract::{Query, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
-use chrono_tz::Tz;
+use jiff::Timestamp;
+use jiff::civil::Date;
 use serde::Deserialize;
+use sqlx::AssertSqlSafe;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -18,6 +19,7 @@ use super::keys::when;
 use super::session::WebUser;
 use super::{Nav, html};
 use crate::AppState;
+use crate::clock::{self, Ts, Tz};
 use crate::error::{ApiError, WebError};
 
 type Page = Result<Response, WebError>;
@@ -41,43 +43,38 @@ pub struct Filter {
 struct Period {
     key: String,
     label: String,
-    from: DateTime<Utc>,
-    to: DateTime<Utc>,
-    days: Vec<NaiveDate>,
+    from: Timestamp,
+    to: Timestamp,
+    days: Vec<Date>,
 }
 
-fn midnight(d: NaiveDate, tz: Tz) -> DateTime<Utc> {
-    let t = d.and_hms_opt(0, 0, 0).expect("midnight exists");
-    tz.from_local_datetime(&t).earliest().map_or_else(|| Utc.from_utc_datetime(&t), |t| t.with_timezone(&Utc))
+fn month_start(y: i16, m: i8) -> Option<Date> {
+    Date::new(y, m, 1).ok()
 }
 
-fn month_start(y: i32, m: u32) -> Option<NaiveDate> {
-    NaiveDate::from_ymd_opt(y, m, 1)
-}
-
-fn next_month(d: NaiveDate) -> NaiveDate {
+fn next_month(d: Date) -> Date {
     if d.month() == 12 { month_start(d.year() + 1, 1) } else { month_start(d.year(), d.month() + 1) }
         .expect("a valid month")
 }
 
-fn period(range: Option<&str>, now: DateTime<Utc>, tz: Tz) -> Period {
-    let today = now.with_timezone(&tz).date_naive();
-    let span = |key: &str, label: &str, first: NaiveDate, end: NaiveDate| Period {
+fn period(range: Option<&str>, now: Timestamp, tz: &Tz) -> Period {
+    let today = clock::local_date(now, tz);
+    let span = |key: &str, label: &str, first: Date, end: Date| Period {
         key: key.into(),
         label: label.into(),
-        from: midnight(first, tz),
-        to: midnight(end, tz),
-        days: first.iter_days().take_while(|d| *d < end).collect(),
+        from: clock::start_of(first, tz),
+        to: clock::start_of(end, tz),
+        days: std::iter::successors(Some(first), |d| d.tomorrow().ok()).take_while(|d| *d < end).collect(),
     };
     let last =
-        |n: i64, key: &str, label: &str| span(key, label, today - Duration::days(n - 1), today + Duration::days(1));
+        |n: i64, key: &str, label: &str| span(key, label, clock::add_days(today, -(n - 1)), clock::add_days(today, 1));
     match range.unwrap_or("7d") {
         "today" => last(1, "today", "Today"),
         "30d" => last(30, "30d", "Last 30 days"),
         r => {
             let month = r.split_once('-').and_then(|(y, m)| month_start(y.parse().ok()?, m.parse().ok()?));
             match month {
-                Some(first) => span(r, &first.format("%B %Y").to_string(), first, next_month(first)),
+                Some(first) => span(r, &first.strftime("%B %Y").to_string(), first, next_month(first)),
                 None => last(7, "7d", "Last 7 days"),
             }
         }
@@ -85,13 +82,12 @@ fn period(range: Option<&str>, now: DateTime<Utc>, tz: Tz) -> Period {
 }
 
 /// The range choices: three spans and the last twelve months.
-fn ranges(now: DateTime<Utc>, tz: Tz, current: &str) -> Vec<Choice> {
+fn ranges(now: Timestamp, tz: &Tz, current: &str) -> Vec<Choice> {
     let mut v: Vec<(String, String)> =
         [("today", "Today"), ("7d", "Last 7 days"), ("30d", "Last 30 days")].map(|(k, l)| (k.into(), l.into())).into();
-    let today = now.with_timezone(&tz).date_naive();
-    let mut m = month_start(today.year(), today.month()).expect("a valid month");
+    let mut m = clock::local_date(now, tz).first_of_month();
     for _ in 0..12 {
-        v.push((m.format("%Y-%m").to_string(), m.format("%B %Y").to_string()));
+        v.push((m.strftime("%Y-%m").to_string(), m.strftime("%B %Y").to_string()));
         m = month_start(
             if m.month() == 1 { m.year() - 1 } else { m.year() },
             if m.month() == 1 { 12 } else { m.month() - 1 },
@@ -234,7 +230,7 @@ async fn grouped(
     join: &str,
 ) -> Result<Vec<Grouped>, sqlx::Error> {
     // Only constant fragments are formatted in; values are bound.
-    sqlx::query_as(&format!(
+    sqlx::query_as(AssertSqlSafe(format!(
         "SELECT {label} AS label, {sub} AS sub, count(*)::bigint AS requests,
                 sum(u.prompt_tokens)::bigint AS prompt, sum(u.cached_tokens)::bigint AS cached,
                 sum(u.completion_tokens)::bigint AS completion
@@ -242,9 +238,9 @@ async fn grouped(
           WHERE {WHERE}
           GROUP BY 1, 2
           ORDER BY sum(u.prompt_tokens + u.completion_tokens) DESC, count(*) DESC, 1"
-    ))
-    .bind(p.from)
-    .bind(p.to)
+    )))
+    .bind(clock::ts(p.from))
+    .bind(clock::ts(p.to))
     .bind(who)
     .fetch_all(pool)
     .await
@@ -266,7 +262,7 @@ fn rows(g: Vec<Grouped>, none: &str) -> Vec<GroupRow> {
 #[derive(sqlx::FromRow)]
 struct UsageDb {
     id: i64,
-    at: DateTime<Utc>,
+    at: Ts,
     who: Option<String>,
     key_name: Option<String>,
     model_name: String,
@@ -290,20 +286,20 @@ const ROWS: &str = "SELECT u.id, u.at, p.email AS who, k.name AS key_name, u.mod
 
 pub async fn page(State(st): State<AppState>, user: WebUser, Query(f): Query<Filter>) -> Page {
     let who = principal(&user, &f)?;
-    let now = Utc::now();
-    let p = period(f.range.as_deref(), now, user.tz);
-    let tz = user.tz.name();
+    let now = Timestamp::now();
+    let p = period(f.range.as_deref(), now, &user.tz);
+    let tz = clock::zone_name(&user.tz);
 
-    let t: Totals = sqlx::query_as(&format!(
+    let t: Totals = sqlx::query_as(AssertSqlSafe(format!(
         "SELECT count(*)::bigint AS requests, (count(*) FILTER (WHERE u.status >= 400))::bigint AS errors,
                 coalesce(sum(u.prompt_tokens), 0)::bigint AS prompt,
                 coalesce(sum(u.cached_tokens), 0)::bigint AS cached,
                 coalesce(sum(u.completion_tokens), 0)::bigint AS completion,
                 (percentile_cont(0.5) WITHIN GROUP (ORDER BY u.ttfb_ms))::float8 AS ttfb_p50
            FROM usage u WHERE {WHERE}"
-    ))
-    .bind(p.from)
-    .bind(p.to)
+    )))
+    .bind(clock::ts(p.from))
+    .bind(clock::ts(p.to))
     .bind(who)
     .fetch_one(&st.pool)
     .await?;
@@ -324,12 +320,12 @@ pub async fn page(State(st): State<AppState>, user: WebUser, Query(f): Query<Fil
         },
     ];
 
-    let per_day: Vec<(NaiveDate, i64, i64)> = sqlx::query_as(&format!(
+    let per_day: Vec<(jiff_sqlx::Date, i64, i64)> = sqlx::query_as(AssertSqlSafe(format!(
         "SELECT (u.at AT TIME ZONE $4)::date, count(*)::bigint, sum(u.prompt_tokens + u.completion_tokens)::bigint
            FROM usage u WHERE {WHERE} GROUP BY 1"
-    ))
-    .bind(p.from)
-    .bind(p.to)
+    )))
+    .bind(clock::ts(p.from))
+    .bind(clock::ts(p.to))
     .bind(who)
     .bind(tz)
     .fetch_all(&st.pool)
@@ -339,8 +335,8 @@ pub async fn page(State(st): State<AppState>, user: WebUser, Query(f): Query<Fil
         .iter()
         .rev()
         .map(|d| {
-            let (r, tok) = per_day.iter().find(|x| x.0 == *d).map_or((0, 0), |x| (x.1, x.2));
-            DayRow { day: d.format("%a %Y-%m-%d").to_string(), requests: group(r), tokens: group(tok), value: tok }
+            let (r, tok) = per_day.iter().find(|x| x.0.to_jiff() == *d).map_or((0, 0), |x| (x.1, x.2));
+            DayRow { day: d.strftime("%a %Y-%m-%d").to_string(), requests: group(r), tokens: group(tok), value: tok }
         })
         .collect();
     let max_day = days.iter().map(|d| d.value).max().unwrap_or(0).max(1);
@@ -400,12 +396,12 @@ pub async fn page(State(st): State<AppState>, user: WebUser, Query(f): Query<Fil
         });
     }
 
-    let mut recent: Vec<UsageDb> = sqlx::query_as(&format!(
+    let mut recent: Vec<UsageDb> = sqlx::query_as(AssertSqlSafe(format!(
         "{ROWS} WHERE {WHERE} AND ($4::bigint IS NULL OR u.id < $4) ORDER BY u.id DESC LIMIT {}",
         RECENT + 1
-    ))
-    .bind(p.from)
-    .bind(p.to)
+    )))
+    .bind(clock::ts(p.from))
+    .bind(clock::ts(p.to))
     .bind(who)
     .bind(f.before)
     .fetch_all(&st.pool)
@@ -414,7 +410,7 @@ pub async fn page(State(st): State<AppState>, user: WebUser, Query(f): Query<Fil
         recent.truncate(RECENT as usize);
         recent.last().map_or(0, |r| r.id)
     });
-    let rows = recent.into_iter().map(|r| recent_row(r, user.tz)).collect();
+    let rows = recent.into_iter().map(|r| recent_row(r, &user.tz)).collect();
 
     let limits = match who {
         Some(id) => limits_today(&st, id, now),
@@ -439,7 +435,7 @@ pub async fn page(State(st): State<AppState>, user: WebUser, Query(f): Query<Fil
         nav: Nav::new(&user, "usage"),
         admin: user.is_admin(),
         query: query_string(&p, who, user.is_admin()),
-        ranges: ranges(now, user.tz, &p.key),
+        ranges: ranges(now, &user.tz, &p.key),
         period: p.label,
         people,
         tiles,
@@ -453,13 +449,18 @@ pub async fn page(State(st): State<AppState>, user: WebUser, Query(f): Query<Fil
 }
 
 /// Today against the person's limits, from the limiter's own counts.
-fn limits_today(st: &AppState, id: Uuid, now: DateTime<Utc>) -> Vec<String> {
+fn limits_today(st: &AppState, id: Uuid, now: Timestamp) -> Vec<String> {
     let snap = st.gateway.load();
     let Some(l) = snap.limits.get(&id) else { return vec![] };
     let mut out = vec![];
     if let Some(n) = l.tokens_per_day {
-        let used = st.limiter.used_today(id, l.tz, now);
-        out.push(format!("Tokens today: {} of {} (resets at 00:00 {})", group(used), group(n), l.tz));
+        let used = st.limiter.used_today(id, &l.tz, now);
+        out.push(format!(
+            "Tokens today: {} of {} (resets at 00:00 {})",
+            group(used),
+            group(n),
+            clock::zone_name(&l.tz)
+        ));
     }
     if let Some(n) = l.rpm {
         out.push(format!("Requests per minute: at most {}", group(n.into())));
@@ -470,7 +471,7 @@ fn limits_today(st: &AppState, id: Uuid, now: DateTime<Utc>) -> Vec<String> {
     out
 }
 
-fn recent_row(r: UsageDb, tz: Tz) -> RecentRow {
+fn recent_row(r: UsageDb, tz: &Tz) -> RecentRow {
     RecentRow {
         at: when(Some(r.at), tz, ""),
         who: r.who.unwrap_or_else(|| "(deleted)".into()),
@@ -515,11 +516,11 @@ fn csv(s: &str) -> String {
 
 const CSV_HEAD: &str = "time,person,key,model,persona,endpoint,status,prompt_tokens,cached_tokens,completion_tokens,ttfb_ms,total_ms,usage_reported,client_closed,limited\n";
 
-fn csv_line(r: &UsageDb, tz: Tz) -> String {
+fn csv_line(r: &UsageDb, tz: &Tz) -> String {
     let opt = |v: &Option<String>| v.as_deref().map(csv).unwrap_or_default();
     format!(
         "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
-        r.at.with_timezone(&tz).format("%Y-%m-%d %H:%M:%S"),
+        clock::format(r.at.to_jiff(), tz, "%Y-%m-%d %H:%M:%S"),
         opt(&r.who),
         opt(&r.key_name),
         csv(&r.model_name),
@@ -540,25 +541,27 @@ fn csv_line(r: &UsageDb, tz: Tz) -> String {
 /// Every row of the period, oldest first, streamed a page at a time.
 pub async fn csv_download(State(st): State<AppState>, user: WebUser, Query(f): Query<Filter>) -> Page {
     let who = principal(&user, &f)?;
-    let p = period(f.range.as_deref(), Utc::now(), user.tz);
+    let p = period(f.range.as_deref(), Timestamp::now(), &user.tz);
     let name = format!(
         "converge-usage-{}-to-{}.csv",
         p.days.first().map(|d| d.to_string()).unwrap_or_default(),
         p.days.last().map(|d| d.to_string()).unwrap_or_default()
     );
-    let (pool, tz, from, to) = (st.pool.clone(), user.tz, p.from, p.to);
+    let (pool, tz, from, to) = (st.pool.clone(), user.tz.clone(), clock::ts(p.from), clock::ts(p.to));
     let body = futures_util::stream::unfold(Some(0i64), move |after| {
         let pool = pool.clone();
+        let tz = tz.clone();
         async move {
             let after = after?;
-            let page: Result<Vec<UsageDb>, sqlx::Error> =
-                sqlx::query_as(&format!("{ROWS} WHERE {WHERE} AND u.id > $4 ORDER BY u.id LIMIT {CSV_PAGE}"))
-                    .bind(from)
-                    .bind(to)
-                    .bind(who)
-                    .bind(after)
-                    .fetch_all(&pool)
-                    .await;
+            let page: Result<Vec<UsageDb>, sqlx::Error> = sqlx::query_as(AssertSqlSafe(format!(
+                "{ROWS} WHERE {WHERE} AND u.id > $4 ORDER BY u.id LIMIT {CSV_PAGE}"
+            )))
+            .bind(from)
+            .bind(to)
+            .bind(who)
+            .bind(after)
+            .fetch_all(&pool)
+            .await;
             match page {
                 Err(e) => {
                     tracing::error!(error = %e, "usage CSV");
@@ -569,7 +572,7 @@ pub async fn csv_download(State(st): State<AppState>, user: WebUser, Query(f): Q
                     let next = (rows.len() as i64 == CSV_PAGE).then(|| rows.last().map_or(after, |r| r.id));
                     let mut chunk = if after == 0 { CSV_HEAD.to_string() } else { String::new() };
                     for r in &rows {
-                        chunk.push_str(&csv_line(r, tz));
+                        chunk.push_str(&csv_line(r, &tz));
                     }
                     Some((Ok(chunk), next))
                 }
@@ -592,13 +595,13 @@ mod tests {
 
     #[test]
     fn periods_are_local_days() {
-        let tz: Tz = "Europe/Amsterdam".parse().unwrap();
+        let tz = &clock::zone("Europe/Amsterdam").unwrap();
         // 00:30 on 29 October in Amsterdam (CET, UTC+1).
-        let now: DateTime<Utc> = "2026-10-28T23:30:00Z".parse().unwrap();
+        let now: Timestamp = "2026-10-28T23:30:00Z".parse().unwrap();
         let p = period(Some("today"), now, tz);
         assert_eq!(
-            (p.from.to_rfc3339(), p.to.to_rfc3339()),
-            ("2026-10-28T23:00:00+00:00".into(), "2026-10-29T23:00:00+00:00".into())
+            (p.from.to_string(), p.to.to_string()),
+            ("2026-10-28T23:00:00Z".into(), "2026-10-29T23:00:00Z".into())
         );
         let p = period(None, now, tz);
         assert_eq!((p.key.as_str(), p.days.len()), ("7d", 7));
@@ -606,8 +609,8 @@ mod tests {
         // October has the switch from CEST to CET.
         let p = period(Some("2026-10"), now, tz);
         assert_eq!(p.days.len(), 31);
-        assert_eq!(p.from.to_rfc3339(), "2026-09-30T22:00:00+00:00");
-        assert_eq!(p.to.to_rfc3339(), "2026-10-31T23:00:00+00:00");
+        assert_eq!(p.from.to_string(), "2026-09-30T22:00:00Z");
+        assert_eq!(p.to.to_string(), "2026-10-31T23:00:00Z");
         assert_eq!(p.label, "October 2026");
         assert_eq!(period(Some("garbage"), now, tz).key, "7d");
         let r = ranges(now, tz, "2026-10");
