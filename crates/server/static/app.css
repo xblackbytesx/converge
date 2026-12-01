@@ -642,7 +642,8 @@
   @container connection (inline-size >= 54rem) {
     .model-table {
       display: grid;
-      grid-template-columns: minmax(11rem, 1.25fr) minmax(9rem, 1fr) max-content max-content max-content;
+      /* Id over upstream name in the first column, so the id keeps its room. */
+      grid-template-columns: minmax(14rem, 1fr) max-content max-content max-content;
       column-gap: var(--space-s);
     }
     .model-head, .models, .model { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
@@ -657,12 +658,15 @@
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
-    .model { align-items: center; row-gap: var(--space-3xs); padding-block: var(--space-2xs); }
+    .model { align-items: center; row-gap: 0.2rem; padding-block: var(--space-xs); }
     .model-form { display: contents; }
+    .model-id { grid-column: 1; grid-row: 1; }
+    .model-upstream { grid-column: 1; grid-row: 2; font-size: var(--step--2); }
+    .model :is(.switches, .context-field, .row-actions) { grid-row: 1 / span 2; }
     .model-upstream { inline-size: auto; justify-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .context-label { display: none; }
     .model .row-actions { justify-content: flex-end; flex-wrap: nowrap; }
-    .model > .row-more { grid-column: 1 / -1; }
+    .model > .row-more { grid-column: 1 / -1; grid-row: 3; }
     .model > .row-more:not(:has(> .hint)) > .disclosure:not([open]) { margin-block-start: -0.15rem; }
   }
 

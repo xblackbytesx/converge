@@ -1419,8 +1419,9 @@ first, no external assets).
   `.avatar` where a row is a person); `.model-table` on Connections and
   `.import-table` on Import stack per item on narrow panels and turn into
   aligned columns by container query (models use subgrid so every row
-  shares the header's tracks; each row's Save sits in the actions column
-  through `form=`); `.stats`/`.stat`, `.toolbar`, `.table-scroll` with
+  shares the header's tracks; the id sits over the upstream name in the
+  first column so it keeps its room at laptop widths; each row's Save sits
+  in the actions column through `form=`); `.stats`/`.stat`, `.toolbar`, `.table-scroll` with
   `table.data` (sticky first column, tabular numbers); `.status` dots and
   `.badge` (`.accent`, `.ok`, `.warn`, `.error`); `code` is a chip, the
   way ids read everywhere.
@@ -1789,6 +1790,9 @@ release bench (+0.31 ms p50) on Postgres 17, and in headless Chromium.
   them, and the existing usage-period and token-reset tests pass unchanged
   apart from timestamp formatting. The two `deny.toml` ignores are gone.
 - **The website redesign** (see Website design system).
+- **README screenshots** in `docs/screenshots/` (2x, from the demo seed with
+  realistic model names and URLs, and a stand-in upstream for the
+  Playground conversation).
 
 ## Deferred upgrades (noted 2026-12-01)
 

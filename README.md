@@ -10,6 +10,8 @@ that every client can pick like a model.
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Rust 1.100](https://img.shields.io/badge/Rust-1.100-B7410E?logo=rust&logoColor=white)](rust-toolchain.toml)
 
+![Converge's Connections page: OpenRouter and llama-swap side by side, each model with its id, upstream name, switches and context window](docs/screenshots/connections-dark.png)
+
 ## What it does
 
 - **Connections**: the upstreams it proxies to, each with its models. Local
@@ -36,6 +38,28 @@ that every client can pick like a model.
 - **Fast**: nothing on the request path touches the database, and responses
   stream straight through.
 - **Private**: prompts and replies are never stored; usage is counts only.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/playground-dark.png" alt="The Playground: a persona and a plain model answer the same message side by side, with timing and token counts under each answer"></td>
+    <td><img src="docs/screenshots/usage-dark.png" alt="Usage: requests, errors, tokens and first-byte time for the last seven days, and tokens per day"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/personas.png" alt="Personas: named system prompts, each on the model it runs on"></td>
+    <td><img src="docs/screenshots/keys-dark.png" alt="API keys: create a key, and every key with what it reaches, when it expires and when it was last used"></td>
+  </tr>
+</table>
+
+On a phone the sidebar becomes a menu, and the model table stacks:
+
+<table>
+  <tr>
+    <td><img width="300" src="docs/screenshots/phone-connections.png" alt="Connections on a phone: each model as a stacked card"></td>
+    <td><img width="300" src="docs/screenshots/phone-menu-dark.png" alt="The menu on a phone, in the dark theme"></td>
+  </tr>
+</table>
 
 ## What it is not
 

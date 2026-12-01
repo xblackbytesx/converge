@@ -41,7 +41,7 @@
   <p class="empty">No models yet. Import them from the upstream, or add one by hand below.</p>
   {% else %}
   <div class="model-table">
-    <div class="model-head" aria-hidden="true"><span>Model id</span><span>Upstream name</span><span>Options</span><span>Context</span><span></span></div>
+    <div class="model-head" aria-hidden="true"><span>Model id and upstream name</span><span>Options</span><span>Context</span><span></span></div>
     <ul class="models">
       {% for m in v.models %}
       <li class="model{% if !m.enabled %} off{% endif %}">
